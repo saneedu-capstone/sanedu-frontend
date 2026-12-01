@@ -11,7 +11,6 @@ const NAV_ITEMS = [
   { label: 'Beranda', href: '#beranda' },
   { label: 'Alur Tes', href: '#alur-tes' },
   { label: 'Keunggulan', href: '#keunggulan' },
-  { label: 'Contoh Hasil', href: '#contoh-hasil' },
 ];
 
 export default function Navbar() {

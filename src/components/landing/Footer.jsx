@@ -198,14 +198,6 @@ export default function Footer() {
             © 2026 Sanedu Indonesia. Hak cipta dilindungi undang-undang.
           </p>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-sm text-slate-500">
-              Dibangun untuk Masa Depan Pelajar Indonesia 🇮🇩
-            </span>
-            <span className="inline-flex items-center rounded-full border border-[#0055CC]/15 bg-[#EBF3FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#0055CC]">
-              Powered by AI
-            </span>
-          </div>
         </div>
       </div>
     </footer>

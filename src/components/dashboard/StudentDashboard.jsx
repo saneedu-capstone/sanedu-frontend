@@ -92,12 +92,15 @@ export default function StudentDashboard({
     const targetHref = selectedStep.href;
     setSelectedStep(null);
 
-    if (targetHref === '/siswa/tes/bakat') {
+    if (
+      targetHref === '/siswa/tes/bakat' ||
+      targetHref === '/siswa/tes/minat' ||
+      targetHref === '/siswa/tes/evaluasi'
+    ) {
       router.push(targetHref);
       return;
     }
 
-    // TODO: Aktifkan navigasi router.push(selectedStep.href) untuk Tahap 2 & 3 saat halaman tes tersedia
     setLaunchNotice(
       `Sesi "${selectedStep.title}" siap dimulai (target rute: ${targetHref}).`
     );
