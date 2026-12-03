@@ -10,8 +10,7 @@ const BASE_CONTROL_CLASS =
 const STATE_CONTROL_CLASS = {
   normal:
     'border-slate-200 focus:border-[#0055CC] focus:ring-[#0055CC]/10 hover:border-slate-300',
-  error:
-    'border-rose-400 focus:border-rose-500 focus:ring-rose-500/10',
+  error: 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/10',
 };
 
 /**
@@ -96,7 +95,11 @@ export function AuthInputField({
       </div>
 
       {error ? (
-        <p id={errorId} role="alert" className="text-xs font-medium text-rose-600">
+        <p
+          id={errorId}
+          role="alert"
+          className="text-xs font-medium text-rose-600"
+        >
           {error}
         </p>
       ) : (
@@ -179,7 +182,11 @@ export function AuthSelectField({
       </div>
 
       {error && (
-        <p id={errorId} role="alert" className="text-xs font-medium text-rose-600">
+        <p
+          id={errorId}
+          role="alert"
+          className="text-xs font-medium text-rose-600"
+        >
           {error}
         </p>
       )}

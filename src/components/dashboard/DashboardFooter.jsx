@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { cn } from '@/lib/utils';
 
 const FOOTER_LINKS = [
   { id: 'panduan', label: 'Panduan Asesmen', href: '#panduan-singkat' },
@@ -14,9 +15,15 @@ const FOOTER_LINKS = [
 export default function DashboardFooter({
   dashboardHref = '/siswa/dashboard',
   onInfoLinkClick,
+  className,
 }) {
   return (
-    <footer className="relative z-10 mt-12 border-t border-slate-200/80 py-6">
+    <footer
+      className={cn(
+        'relative z-10 mt-12 border-t border-slate-200/80 py-6',
+        className
+      )}
+    >
       <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 sm:flex-row sm:items-center sm:px-6 lg:px-8">
         {/* Kiri: Logo kecil + Sanedu + Copyright */}
         <div className="flex flex-wrap items-center gap-2.5">

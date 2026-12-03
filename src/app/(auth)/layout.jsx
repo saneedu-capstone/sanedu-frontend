@@ -93,7 +93,7 @@ export default function AuthLayout({ children }) {
 
           <div
             key={isRegister ? 'brand-register' : 'brand-login'}
-            className="mt-7 max-w-md animate-in fade-in slide-in-from-bottom-2 duration-300 ease-out fill-mode-both motion-reduce:animate-none"
+            className="animate-in fade-in slide-in-from-bottom-2 fill-mode-both mt-7 max-w-md duration-300 ease-out motion-reduce:animate-none"
           >
             <h2 className="text-3xl leading-[1.18] font-extrabold tracking-tight text-white xl:text-[2.2rem]">
               {brandCopy.headline}
@@ -212,10 +212,10 @@ export default function AuthLayout({ children }) {
         </header>
 
         {/* Animated Route Form Slot */}
-        <div className="relative z-10 my-auto mx-auto w-full max-w-md">
+        <div className="relative z-10 mx-auto my-auto w-full max-w-md">
           <div
             key={pathname}
-            className="animate-in fade-in slide-in-from-bottom-4 duration-500 ease-out fill-mode-both motion-reduce:animate-none"
+            className="animate-in fade-in slide-in-from-bottom-4 fill-mode-both duration-500 ease-out motion-reduce:animate-none"
           >
             {children}
           </div>

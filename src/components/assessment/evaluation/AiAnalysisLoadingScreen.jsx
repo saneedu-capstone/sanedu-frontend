@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
   CheckCircle2,
@@ -14,9 +15,8 @@ import { AI_PROCESSING_STAGES } from '@/data/evaluationQuestions';
 import { cn } from '@/lib/utils';
 
 export default function AiAnalysisLoadingScreen({ onBackToReview }) {
+  const router = useRouter();
   const [progress, setProgress] = useState(0);
-  const [showResultPlaceholderNotice, setShowResultPlaceholderNotice] =
-    useState(false);
 
   const isDone = progress >= 100;
 
@@ -35,8 +35,7 @@ export default function AiAnalysisLoadingScreen({ onBackToReview }) {
   }, []);
 
   const handleOpenResults = () => {
-    // TODO: Ganti placeholder notice ini dengan router.push('/hasil') setelah halaman Hasil Rekomendasi Jurusan tersedia
-    setShowResultPlaceholderNotice(true);
+    router.push('/siswa/hasil');
   };
 
   return (
@@ -179,26 +178,6 @@ export default function AiAnalysisLoadingScreen({ onBackToReview }) {
             );
           })}
         </ul>
-
-        {/* Placeholder Notice saat tombol Hasil diklik */}
-        {showResultPlaceholderNotice && (
-          <div
-            role="status"
-            className="mt-5 rounded-xl border border-[#0055CC]/20 bg-[#EBF3FF]/80 p-3.5 text-left text-xs leading-relaxed text-[#0A1931]"
-          >
-            <p className="font-bold text-[#0055CC]">
-              Hasil Rekomendasi Siap Disambungkan!
-            </p>
-            <p className="mt-1 text-[#64748B]">
-              Rute halaman hasil (
-              <code className="rounded bg-white px-1 py-0.5 text-[11px] text-[#0A1931]">
-                /hasil
-              </code>
-              ) belum aktif di build ini. Silakan kembali ke Dashboard Siswa
-              sementara.
-            </p>
-          </div>
-        )}
 
         {/* Tombol Ready State setelah 100% */}
         {isDone && (
