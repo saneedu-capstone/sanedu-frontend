@@ -1,4 +1,5 @@
 import { Geist_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { Toaster } from '@/components/ui/sonner';
 import './globals.css';
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -26,6 +27,7 @@ export default function RootLayout({ children }) {
     >
       <body className="flex min-h-full flex-col bg-white text-slate-900">
         {children}
+        <Toaster theme="light" position="top-right" richColors />
       </body>
     </html>
   );

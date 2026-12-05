@@ -1,6 +1,9 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { LogOut } from 'lucide-react';
+import { ChevronDown, LogOut, UserCog } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const DASHBOARD_TABS = [
@@ -12,16 +15,65 @@ export default function DashboardNavbar({
   studentProfile,
   activeTab,
   onTabChange,
+  onManageProfileClick,
   onLogoutClick,
   dashboardHref = '/siswa/dashboard',
 }) {
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuContainerRef = useRef(null);
+  const triggerButtonRef = useRef(null);
+
+  const displayName =
+    studentProfile?.name ||
+    studentProfile?.fullName?.trim()?.split(/\s+/)?.[0] ||
+    'Siswa';
+  const fullName = studentProfile?.fullName || displayName;
+  const email = studentProfile?.email || 'budi.santoso@siswa.sch.id';
+  const schoolBadge =
+    studentProfile?.schoolName || studentProfile?.school || 'SMAN 1 Serang';
   const initial =
-    studentProfile?.initial ||
-    studentProfile?.name?.charAt(0)?.toUpperCase() ||
-    'S';
+    studentProfile?.initial || fullName.charAt(0)?.toUpperCase() || 'S';
+
+  useEffect(() => {
+    if (!isMenuOpen) return undefined;
+
+    const handlePointerDown = (event) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(event.target)
+      ) {
+        setIsMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setIsMenuOpen(false);
+        triggerButtonRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isMenuOpen]);
+
+  const handleOpenProfileModal = () => {
+    setIsMenuOpen(false);
+    onManageProfileClick?.();
+  };
+
+  const handleTriggerLogout = () => {
+    setIsMenuOpen(false);
+    onLogoutClick?.();
+  };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         {/* Kiri: Logo + Brand + Badge AI + Subteks */}
         <Link
@@ -77,9 +129,22 @@ export default function DashboardNavbar({
           })}
         </nav>
 
-        {/* Kanan: Pill Profil Siswa + Tombol Logout */}
-        <div className="flex items-center gap-2 sm:gap-2.5">
-          <div className="flex items-center gap-2 rounded-full border border-slate-200/80 bg-white py-1 pr-2.5 pl-1.5 shadow-2xs">
+        {/* Kanan: Interactive Profile Pill Trigger + Dropdown */}
+        <div ref={menuContainerRef} className="relative">
+          <button
+            ref={triggerButtonRef}
+            type="button"
+            onClick={() => setIsMenuOpen((prev) => !prev)}
+            aria-haspopup="menu"
+            aria-expanded={isMenuOpen}
+            aria-label={`Menu profil ${fullName}`}
+            className={cn(
+              'flex cursor-pointer items-center gap-2 rounded-full border bg-white py-1 pr-2.5 pl-1.5 shadow-2xs transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC]',
+              isMenuOpen
+                ? 'border-[#0055CC]/40 ring-4 ring-[#0055CC]/10'
+                : 'border-slate-200/80 hover:border-[#0055CC]/35 hover:bg-[#EBF3FF]/30'
+            )}
+          >
             <span
               aria-hidden="true"
               className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#0055CC] text-xs font-bold text-white"
@@ -88,34 +153,67 @@ export default function DashboardNavbar({
             </span>
 
             <div className="hidden text-left sm:block">
-              <p className="text-xs leading-tight font-semibold text-[#0A1931]">
-                Halo, {studentProfile.name}
+              <p className="max-w-[120px] truncate text-xs leading-tight font-semibold text-[#0A1931]">
+                Halo, {displayName}
               </p>
               <p className="text-[10px] leading-tight font-medium text-[#64748B]">
-                {studentProfile.role}
+                {studentProfile?.role || 'Siswa'}
               </p>
             </div>
 
-            <span className="inline-flex items-center rounded-full bg-[#EBF3FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#0055CC]">
-              {studentProfile.school}
+            <span className="inline-flex max-w-[115px] items-center rounded-full bg-[#EBF3FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#0055CC] sm:max-w-[160px]">
+              <span className="truncate">{schoolBadge}</span>
             </span>
-          </div>
 
-          <button
-            type="button"
-            onClick={onLogoutClick}
-            title="Keluar"
-            aria-label="Keluar"
-            className="group relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-200/80 bg-white text-[#64748B] transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC]"
-          >
-            <LogOut className="size-4" />
-            <span
-              role="tooltip"
-              className="pointer-events-none absolute top-full right-0 mt-2 hidden rounded-lg bg-[#0A1931] px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-white shadow-md group-hover:block group-focus-visible:block"
-            >
-              Keluar
-            </span>
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                'size-3.5 shrink-0 text-[#64748B] transition-transform duration-150',
+                isMenuOpen && 'rotate-180 text-[#0055CC]'
+              )}
+            />
           </button>
+
+          {isMenuOpen && (
+            <div
+              role="menu"
+              aria-label="Menu akun siswa"
+              className="absolute top-full right-0 z-50 mt-2 w-56 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-lg"
+            >
+              {/* Header Ringkas Dropdown */}
+              <div className="border-b border-slate-100 px-3 py-2">
+                <p className="truncate text-xs font-semibold text-[#0A1931]">
+                  {fullName}
+                </p>
+                <p className="mt-0.5 truncate text-xs text-slate-400">
+                  {email}
+                </p>
+              </div>
+
+              {/* Menu Items */}
+              <div className="mt-1 space-y-0.5">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleOpenProfileModal}
+                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[#0A1931] transition-colors hover:bg-[#EBF3FF] hover:text-[#0055CC] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0055CC]"
+                >
+                  <UserCog className="size-4 shrink-0" aria-hidden="true" />
+                  <span>Kelola Profil</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleTriggerLogout}
+                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-rose-500"
+                >
+                  <LogOut className="size-4 shrink-0" aria-hidden="true" />
+                  <span>Keluar</span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

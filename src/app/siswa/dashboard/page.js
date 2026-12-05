@@ -3,10 +3,15 @@ import StudentDashboard from '@/components/dashboard/StudentDashboard';
 // TODO: Ganti mock data berikut dengan data dinamis dari API backend setelah integrasi auth & session siap.
 const studentProfile = {
   id: 'std-001',
+  fullName: 'Budi Santoso',
+  email: 'budi.santoso@siswa.sch.id',
+  schoolName: 'SMAN 1 Serang',
+  grade: 'Kelas 12',
+  major: 'IPA / Saintek',
   name: 'Budi',
   initial: 'B',
   role: 'Siswa',
-  school: 'SMAN 1',
+  school: 'SMAN 1 Serang',
   isActive: true,
   statusLabel: 'Pendaftaran Aktif',
 };
@@ -17,7 +22,8 @@ const assessmentSteps = [
     stepNumber: 1,
     badgeLabel: 'Tahap 01',
     title: 'Tahap 1: Tes Bakat',
-    shortTitle: 'Tes Bakat',
+    confirmationTitle: 'Mulai Tahap 1: Tes Bakat?',
+    confirmationSummary: '27 pernyataan • Progres tersimpan otomatis.',
     status: 'active',
     statusLabel: 'Siap Dikerjakan',
     metaItems: ['27 Pernyataan', '3 Kelompok', '±20 Menit'],
@@ -33,7 +39,8 @@ const assessmentSteps = [
     stepNumber: 2,
     badgeLabel: 'Tahap 02',
     title: 'Tahap 2: Tes Minat',
-    shortTitle: 'Tes Minat',
+    confirmationTitle: 'Mulai Tahap 2: Tes Minat?',
+    confirmationSummary: '210 pernyataan singkat • Progres tersimpan otomatis.',
     // TODO: Ubah status ke 'locked' jika penguncian bertahap sudah diaktifkan dari API backend.
     status: 'available',
     statusLabel: 'Siap Dikerjakan',
@@ -50,7 +57,9 @@ const assessmentSteps = [
     stepNumber: 3,
     badgeLabel: 'Tahap 03',
     title: 'Tahap 3: Evaluasi Singkat & Hasil AI',
-    shortTitle: 'Evaluasi Singkat & Hasil AI',
+    confirmationTitle: 'Mulai Tahap 3: Evaluasi Singkat?',
+    confirmationSummary:
+      '4 pertanyaan santai (bukan ujian) • Progres tersimpan otomatis.',
     // TODO: Ubah status ke 'locked' jika penguncian bertahap sudah diaktifkan dari API backend.
     status: 'available',
     statusLabel: 'Siap Dikerjakan',
