@@ -195,7 +195,7 @@ export default function Footer() {
         {/* Bottom bar */}
         <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-slate-200/80 pt-6 sm:flex-row sm:items-center">
           <p className="text-sm text-slate-500">
-            © 2026 Sanedu Indonesia. Hak cipta dilindungi undang-undang.
+            © 2026 Sanedu Indonesia.
           </p>
 
         </div>
