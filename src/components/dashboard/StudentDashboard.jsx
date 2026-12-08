@@ -2,21 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  ArrowRight,
-  CheckCircle2,
-  Cloud,
-  LogOut,
-  ShieldCheck,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { ArrowRight, CheckCircle2, LogOut, ShieldCheck, X } from 'lucide-react';
+import { normalizeStudentProfile } from '@/lib/studentProfile';
 import AssessmentHistoryView from './AssessmentHistoryView';
 import AssessmentRoadmap from './AssessmentRoadmap';
 import DashboardFooter from './DashboardFooter';
 import DashboardHeader from './DashboardHeader';
 import DashboardNavbar from './DashboardNavbar';
 import DashboardSidebar from './DashboardSidebar';
+import ProfileAccountModal from './ProfileAccountModal';
 
 const INFO_DIALOG_CONTENT = {
   privasi: {
@@ -33,8 +27,10 @@ const INFO_DIALOG_CONTENT = {
 
 function ModalShell({
   labelledBy,
+  describedBy,
   onClose,
   maxWidthClass = 'max-w-md',
+  panelClass = 'rounded-2xl border border-slate-200 shadow-2xl',
   children,
 }) {
   return (
@@ -42,11 +38,12 @@ function ModalShell({
       role="dialog"
       aria-modal="true"
       aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A1931]/40 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidthClass} rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl`}
+        className={`w-full ${maxWidthClass} bg-white p-6 ${panelClass}`}
         onClick={(event) => event.stopPropagation()}
       >
         {children}
@@ -61,8 +58,12 @@ export default function StudentDashboard({
   dashboardHref = '/siswa/dashboard',
 }) {
   const router = useRouter();
+  const [profile, setProfile] = useState(() =>
+    normalizeStudentProfile(studentProfile)
+  );
   const [activeTab, setActiveTab] = useState('beranda');
   const [selectedStep, setSelectedStep] = useState(null);
+  const [showProfileModal, setShowProfileModal] = useState(false);
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
   const [infoDialogKey, setInfoDialogKey] = useState(null);
   const [launchNotice, setLaunchNotice] = useState(null);
@@ -92,12 +93,15 @@ export default function StudentDashboard({
     const targetHref = selectedStep.href;
     setSelectedStep(null);
 
-    if (targetHref === '/siswa/tes/bakat') {
+    if (
+      targetHref === '/siswa/tes/bakat' ||
+      targetHref === '/siswa/tes/minat' ||
+      targetHref === '/siswa/tes/evaluasi'
+    ) {
       router.push(targetHref);
       return;
     }
 
-    // TODO: Aktifkan navigasi router.push(selectedStep.href) untuk Tahap 2 & 3 saat halaman tes tersedia
     setLaunchNotice(
       `Sesi "${selectedStep.title}" siap dimulai (target rute: ${targetHref}).`
     );
@@ -107,6 +111,12 @@ export default function StudentDashboard({
     setShowLogoutDialog(false);
     // TODO: Panggil endpoint logout backend & bersihkan token sesi sebelum redirect
     router.push('/');
+  };
+
+  const handleProfileSaved = (updatedFields) => {
+    setProfile((prev) =>
+      normalizeStudentProfile({ ...prev, ...updatedFields })
+    );
   };
 
   const handleFooterInfoClick = (event, linkId) => {
@@ -144,9 +154,10 @@ export default function StudentDashboard({
       />
 
       <DashboardNavbar
-        studentProfile={studentProfile}
+        studentProfile={profile}
         activeTab={activeTab}
         onTabChange={setActiveTab}
+        onManageProfileClick={() => setShowProfileModal(true)}
         onLogoutClick={() => setShowLogoutDialog(true)}
         dashboardHref={dashboardHref}
       />
@@ -176,7 +187,7 @@ export default function StudentDashboard({
           {activeTab === 'beranda' ? (
             <>
               <DashboardHeader
-                studentProfile={studentProfile}
+                studentProfile={profile}
                 assessmentSteps={assessmentSteps}
               />
 
@@ -185,12 +196,12 @@ export default function StudentDashboard({
                   assessmentSteps={assessmentSteps}
                   onStartStep={handleStartStep}
                 />
-                <DashboardSidebar studentProfile={studentProfile} />
+                <DashboardSidebar studentProfile={profile} />
               </div>
             </>
           ) : (
             <AssessmentHistoryView
-              studentProfile={studentProfile}
+              studentProfile={profile}
               activeStep={activeStep}
               onGoToBeranda={() => setActiveTab('beranda')}
               onStartStep={handleStartStep}
@@ -208,18 +219,19 @@ export default function StudentDashboard({
       {selectedStep && (
         <ModalShell
           labelledBy="start-test-modal-title"
+          describedBy="start-test-modal-summary"
+          panelClass="rounded-3xl shadow-xl"
           onClose={() => setSelectedStep(null)}
         >
-          <div className="flex items-start justify-between gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EBF3FF] px-3 py-1 text-xs font-semibold text-[#0055CC]">
-              <Sparkles className="size-3.5" />
+          <div className="flex items-center justify-between">
+            <span className="rounded-full bg-[#EBF3FF] px-3 py-1 text-xs font-semibold text-[#0055CC]">
               {selectedStep.badgeLabel}
             </span>
             <button
               type="button"
               aria-label="Tutup dialog"
               onClick={() => setSelectedStep(null)}
-              className="cursor-pointer rounded-lg p-1 text-[#64748B] transition-colors hover:bg-slate-100 hover:text-[#0A1931]"
+              className="cursor-pointer rounded-lg p-1 text-slate-400 transition-colors hover:text-slate-600"
             >
               <X className="size-4" />
             </button>
@@ -229,42 +241,43 @@ export default function StudentDashboard({
             id="start-test-modal-title"
             className="mt-4 text-xl font-bold text-[#0A1931]"
           >
-            Siap Mulai {selectedStep.shortTitle}?
+            {selectedStep.confirmationTitle}
           </h2>
 
-          <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
-            {selectedStep.description}
+          <p
+            id="start-test-modal-summary"
+            className="mt-1.5 text-sm text-[#64748B]"
+          >
+            {selectedStep.confirmationSummary}
           </p>
 
-          <div className="mt-4 rounded-xl border border-slate-200/70 bg-[#FAFAFC] p-3.5 text-xs text-[#64748B]">
-            <div className="flex items-center gap-2 font-semibold text-[#0A1931]">
-              <Cloud className="size-4 text-[#0055CC]" />
-              <span>Auto-Save Cloud Aktif</span>
-            </div>
-            <p className="mt-1">
-              {selectedStep.metaSummary}. Kamu bisa menjeda kapan saja tanpa
-              kehilangan progres.
-            </p>
-          </div>
-
-          <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+          <div className="mt-6 grid grid-cols-2 gap-3">
             <button
               type="button"
               onClick={() => setSelectedStep(null)}
-              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-[#64748B] transition-colors hover:bg-slate-50 hover:text-[#0A1931]"
+              className="cursor-pointer rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-medium text-slate-600 transition-all hover:bg-slate-50"
             >
               Nanti Dulu
             </button>
             <button
               type="button"
               onClick={handleConfirmStartStep}
-              className="group inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#0055CC] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#003F99]"
+              className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl bg-[#0055CC] px-1 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition-all hover:bg-[#003F99]"
             >
               <span>Lanjutkan Sekarang</span>
-              <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+              <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
             </button>
           </div>
         </ModalShell>
+      )}
+
+      {/* Modal Kelola Profil & Akun Siswa */}
+      {showProfileModal && (
+        <ProfileAccountModal
+          studentProfile={profile}
+          onClose={() => setShowProfileModal(false)}
+          onProfileSaved={handleProfileSaved}
+        />
       )}
 
       {/* Modal Konfirmasi Keluar */}

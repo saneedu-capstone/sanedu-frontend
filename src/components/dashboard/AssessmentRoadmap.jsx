@@ -20,6 +20,7 @@ const LIKERT_SCALE = [1, 2, 3, 4, 5];
 function StepperNode({ step, isLast }) {
   const isActive = step.status === 'active';
   const isCompleted = step.status === 'completed';
+  const isAvailable = step.status === 'available';
 
   return (
     <div
@@ -32,14 +33,17 @@ function StepperNode({ step, isLast }) {
           isActive &&
             'bg-[#0055CC] text-white shadow-md ring-4 shadow-[#0055CC]/25 ring-[#EBF3FF]',
           isCompleted && 'bg-emerald-500 text-white ring-4 ring-emerald-50',
+          isAvailable &&
+            'border border-[#0055CC]/30 bg-[#EBF3FF] text-[#0055CC] shadow-2xs',
           !isActive &&
             !isCompleted &&
+            !isAvailable &&
             'border border-slate-200/90 bg-white text-[#64748B] shadow-2xs'
         )}
       >
         {isCompleted ? (
           <Check className="size-4 stroke-[2.5]" />
-        ) : isActive ? (
+        ) : isActive || isAvailable ? (
           <span>{step.stepNumber}</span>
         ) : step.stepNumber === 3 ? (
           <Flag className="size-3.5" />
@@ -52,7 +56,7 @@ function StepperNode({ step, isLast }) {
         <div
           className={cn(
             'mt-2 w-px flex-1',
-            isActive || isCompleted
+            isActive || isCompleted || isAvailable
               ? 'bg-gradient-to-b from-[#0055CC]/40 to-slate-200'
               : 'border-l border-dashed border-slate-200'
           )}
@@ -181,25 +185,50 @@ function ActiveAssessmentCard({ step, onStartStep }) {
   );
 }
 
-function LockedAssessmentCard({ step }) {
+function SecondaryAssessmentCard({ step, onStartStep }) {
   const isFinalStage = step.stepNumber === 3;
+  const isLocked = step.status === 'locked';
 
   return (
-    <article className="flex-1 rounded-2xl border border-slate-200/80 bg-white p-5 opacity-85 shadow-2xs sm:p-6">
+    <article
+      className={cn(
+        'flex-1 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs transition-all sm:p-6',
+        isLocked
+          ? 'opacity-85'
+          : 'hover:border-[#0055CC]/30 hover:shadow-md hover:shadow-slate-900/5'
+      )}
+    >
       {/* Header kartu */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-[#64748B]">
+        <span
+          className={cn(
+            'inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold',
+            isLocked
+              ? 'bg-slate-100 text-[#64748B]'
+              : 'bg-[#EBF3FF] text-[#0055CC]'
+          )}
+        >
           {step.badgeLabel}
         </span>
 
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-[#FAFAFC] px-3 py-1 text-xs font-medium text-[#64748B]">
-          {isFinalStage ? (
-            <Flag className="size-3.5 text-[#0055CC]" />
-          ) : (
-            <Lock className="size-3.5 text-[#64748B]" />
-          )}
-          {step.statusLabel}
-        </span>
+        {isLocked ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-[#FAFAFC] px-3 py-1 text-xs font-medium text-[#64748B]">
+            {isFinalStage ? (
+              <Flag className="size-3.5 text-[#0055CC]" />
+            ) : (
+              <Lock className="size-3.5 text-[#64748B]" />
+            )}
+            {step.statusLabel}
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-3 py-1 text-xs font-semibold text-emerald-700">
+            <span
+              aria-hidden="true"
+              className="size-2 rounded-full bg-emerald-500"
+            />
+            {step.statusLabel}
+          </span>
+        )}
       </div>
 
       {/* Judul & Metadata */}
@@ -255,16 +284,27 @@ function LockedAssessmentCard({ step }) {
         </div>
       )}
 
-      {/* Tombol Disabled */}
-      <button
-        type="button"
-        disabled
-        aria-disabled="true"
-        className="mt-4 inline-flex h-10 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-slate-100 px-4 text-xs font-semibold text-slate-400 sm:text-sm"
-      >
-        <Lock className="size-3.5 shrink-0" />
-        <span>{step.ctaLabel}</span>
-      </button>
+      {/* Tombol CTA (Aktif jika tersedia, Disabled jika terkunci) */}
+      {isLocked ? (
+        <button
+          type="button"
+          disabled
+          aria-disabled="true"
+          className="mt-4 inline-flex h-10 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-slate-100 px-4 text-xs font-semibold text-slate-400 sm:text-sm"
+        >
+          <Lock className="size-3.5 shrink-0" />
+          <span>{step.ctaLabel}</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onStartStep(step)}
+          className="group mt-4 inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0055CC] px-4 text-xs font-semibold text-white shadow-xs transition-all duration-150 hover:bg-[#003F99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC] sm:text-sm"
+        >
+          <span>{step.ctaLabel}</span>
+          <ArrowRight className="size-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
+        </button>
+      )}
     </article>
   );
 }
@@ -284,7 +324,10 @@ export default function AssessmentRoadmap({ assessmentSteps, onStartStep }) {
               {isActive ? (
                 <ActiveAssessmentCard step={step} onStartStep={onStartStep} />
               ) : (
-                <LockedAssessmentCard step={step} />
+                <SecondaryAssessmentCard
+                  step={step}
+                  onStartStep={onStartStep}
+                />
               )}
             </div>
           );
