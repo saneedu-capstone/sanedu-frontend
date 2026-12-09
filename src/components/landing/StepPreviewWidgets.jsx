@@ -11,7 +11,7 @@ export function TalentScalePreview() {
   const [selectedScore, setSelectedScore] = useState(4);
 
   return (
-    <div className="mt-auto rounded-xl border border-slate-200/70 bg-[#FAFAFC] p-4">
+    <div className="mt-auto rounded-2xl border border-slate-200/70 bg-[#FAFAFC] p-4">
       <p className="text-center text-xs leading-relaxed font-medium text-[#0A1931]/85">
         &ldquo;Saya mudah memahami pola angka atau logika visual&rdquo;
       </p>
@@ -56,7 +56,7 @@ export function InterestTogglePreview() {
   const [selectedOption, setSelectedOption] = useState('suka');
 
   return (
-    <div className="mt-auto rounded-xl border border-slate-200/70 bg-[#FAFAFC] p-4">
+    <div className="mt-auto rounded-2xl border border-slate-200/70 bg-[#FAFAFC] p-4">
       <p className="text-center text-xs leading-relaxed font-medium text-[#0A1931]/85">
         &ldquo;Merancang konsep aplikasi atau game 💻&rdquo;
       </p>
