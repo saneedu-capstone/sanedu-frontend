@@ -167,26 +167,12 @@ export const mockReportData = {
       shortDescription:
         'Memadukan pemikiran logis dalam merancang arsitektur perangkat lunak dengan kreativitas membangun produk digital yang intuitif dan berdampak.',
       tags: ['Teknologi', 'Analitik', 'Produk Digital'],
-      matchReason:
-        'Skor Investigative (92%) dan Logika Terstruktur (90%) membuatmu sangat kuat dalam algoritma serta pemecahan masalah sistem, sementara dimensi Artistic (85%) memberi keunggulan dalam merancang solusi digital yang ramah pengguna.',
-      coreCourses: [
-        'Algoritma & Pemrograman',
-        'Interaksi Manusia & Komputer',
-        'Basis Data & Pemodelan Sistem',
-        'Analisis Data & Kecerdasan Buatan',
-        'Rekayasa Perangkat Lunak',
-      ],
-      recommendedCampuses: [
-        { name: 'Institut Teknologi Bandung (ITB)', type: 'PTN' },
-        { name: 'Universitas Indonesia (UI)', type: 'PTN' },
-        { name: 'Institut Teknologi Sepuluh Nopember (ITS)', type: 'PTN' },
-        { name: 'Telkom University', type: 'PTS' },
-      ],
-      graduateCareers: [
-        'Software / Frontend Engineer',
-        'Product Analyst',
-        'AI & Data Specialist',
-        'System Architect',
+      overview:
+        'Jurusan ini berfokus pada perancangan sistem, pemecahan masalah berbasis logika komputasi, pengolahan data, serta pengembangan aplikasi dan produk digital yang menjawab kebutuhan pengguna secara efektif.',
+      matchReasons: [
+        'Skor Investigative (92%) dan Logika & Terstruktur (90%) sangat selaras dengan pemecahan masalah algoritmik serta analisis sistem yang terukur.',
+        'Dimensi Artistic (85%) dan Visual & Spasial (84%) memberimu keunggulan dalam merancang antarmuka dan pengalaman produk digital yang ramah pengguna.',
+        'Gaya belajarmu yang menyukai studi kasus dan eksperimen mandiri cocok dengan pendekatan proyek kolaboratif di bidang teknologi informasi.',
       ],
     },
     {
@@ -197,26 +183,12 @@ export const mockReportData = {
       shortDescription:
         'Menggabungkan riset perilaku pengguna, arsitektur informasi, dan kepekaan visual untuk menciptakan antarmuka aplikasi maupun media komunikasi modern.',
       tags: ['Desain Digital', 'Riset Pengguna', 'Visual'],
-      matchReason:
-        'Kombinasi Artistic (85%) dan Visual & Spasial (84%) selaras dengan eksplorasi desain, sementara Investigative (92%) memastikan keputusan desainmu selalu ditopang riset dan usability testing.',
-      coreCourses: [
-        'Desain Antarmuka & Pengalaman Pengguna',
-        'Metodologi Riset Desain',
-        'Tipografi & Sistem Desain Visual',
-        'Prototyping & Desain Interaksi',
-        'Psikologi Persepsi Visual',
-      ],
-      recommendedCampuses: [
-        { name: 'Institut Teknologi Bandung (ITB — FSRD)', type: 'PTN' },
-        { name: 'Institut Teknologi Sepuluh Nopember (ITS)', type: 'PTN' },
-        { name: 'Universitas Bina Nusantara (BINUS)', type: 'PTS' },
-        { name: 'Universitas Multimedia Nusantara (UMN)', type: 'PTS' },
-      ],
-      graduateCareers: [
-        'UI/UX Designer',
-        'UX Researcher',
-        'Design System Specialist',
-        'Creative Technologist',
+      overview:
+        'Jurusan ini mempelajari cara menyampaikan pesan dan merancang pengalaman visual maupun interaktif melalui pendekatan riset pengguna, sistem desain, komunikasi visual, dan prototyping digital.',
+      matchReasons: [
+        'Kombinasi Artistic (85%) dan Visual & Spasial (84%) sangat mendukung eksplorasi komposisi visual, identitas, dan solusi desain yang orisinal.',
+        'Kekuatan Investigative (92%) membuat keputusan desainmu tidak sekadar estetis, melainkan berbasis riset dan pengujian kebutuhan pengguna.',
+        'Gaya belajar berbasis mind-map visual dan proyek kreatif terbuka selaras dengan metode pembelajaran studio di bidang desain.',
       ],
     },
     {
@@ -227,112 +199,12 @@ export const mockReportData = {
       shortDescription:
         'Mendalami cara manusia berpikir, mengambil keputusan, dan berinteraksi melalui metode riset ilmiah serta analisis pola perilaku.',
       tags: ['Riset Manusia', 'Kognitif', 'Analisis Data'],
-      matchReason:
-        'Dimensi Investigative (92%) dan Social (74%) mendukung kemampuan riset perilaku dan empati, sedangkan kreativitasmu membantu merancang instrumen asesmen maupun intervensi edukatif yang menarik.',
-      coreCourses: [
-        'Psikologi Kognitif & Pengambilan Keputusan',
-        'Metodologi Penelitian Kuantitatif & Kualitatif',
-        'Psikometri & Konstruksi Alat Ukur',
-        'Psikologi Sosial & Interaksi Digital',
-        'Statistika Terapan',
-      ],
-      recommendedCampuses: [
-        { name: 'Universitas Gadjah Mada (UGM)', type: 'PTN' },
-        { name: 'Universitas Indonesia (UI)', type: 'PTN' },
-        { name: 'Universitas Padjadjaran (UNPAD)', type: 'PTN' },
-        { name: 'Universitas Katolik Indonesia Atma Jaya', type: 'PTS' },
-      ],
-      graduateCareers: [
-        'UX & Consumer Researcher',
-        'People & Talent Analyst',
-        'Assessment Specialist',
-        'Psikolog Pendidikan / Konselor',
-      ],
-    },
-  ],
-  careerRecommendations: [
-    {
-      id: 'karier-product-designer',
-      rank: 1,
-      matchScore: 94,
-      title: 'Product Designer (UI/UX)',
-      shortDescription:
-        'Merancang alur produk digital dari riset kebutuhan pengguna, arsitektur informasi, hingga prototipe antarmuka yang fungsional dan estetis.',
-      tags: ['UI/UX', 'User Research', 'Prototyping'],
-      matchReason:
-        'Peran ini berada tepat di irisan terkuat profil IA-mu: membutuhkan ketajaman riset (Investigative 92%) untuk memahami masalah pengguna sekaligus kepekaan visual (Artistic 85%) untuk merancang solusi.',
-      coreCourses: [
-        'Riset Pengguna & Usability Testing',
-        'Wireframing & Interactive Prototyping',
-        'Design Systems & Aksesibilitas',
-        'Product Thinking & Analitik Produk',
-      ],
-      recommendedCampuses: [
-        { name: 'Jalur Sarjana Desain Produk / DKV', type: 'Jalur Studi' },
-        { name: 'Jalur Sarjana Sistem Informasi', type: 'Jalur Studi' },
-        { name: 'Bootcamp & Portofolio Studi Kasus', type: 'Pengembangan' },
-      ],
-      graduateCareers: [
-        'Junior UI/UX Designer',
-        'Product Designer',
-        'Lead UX Researcher',
-        'Head of Product Design',
-      ],
-    },
-    {
-      id: 'karier-data-analyst',
-      rank: 2,
-      matchScore: 90,
-      title: 'Data & Product Analyst',
-      shortDescription:
-        'Mengolah kumpulan data mentah menjadi wawasan visual dan rekomendasi strategis untuk membantu tim mengambil keputusan berbasis bukti.',
-      tags: ['Data Storytelling', 'Statistika', 'Visualisasi'],
-      matchReason:
-        'Kekuatan Logika & Terstruktur (90%) serta Investigative (92%) mempermudahmu membaca pola data, sementara kemampuan visual (84%) membuat laporan datamu mudah dicerna pengambil keputusan.',
-      coreCourses: [
-        'SQL & Pengolahan Data Relasional',
-        'Statistika Eksploratif & A/B Testing',
-        'Data Visualization & Dashboard Design',
-        'Python / R untuk Analisis Data',
-      ],
-      recommendedCampuses: [
-        { name: 'Jalur Sarjana Statistika / Sains Data', type: 'Jalur Studi' },
-        { name: 'Jalur Sarjana Sistem Informasi', type: 'Jalur Studi' },
-        { name: 'Sertifikasi Analitik & Studi Kasus', type: 'Pengembangan' },
-      ],
-      graduateCareers: [
-        'Junior Data Analyst',
-        'Product Intelligence Analyst',
-        'Analytics Engineer',
-        'Data Product Manager',
-      ],
-    },
-    {
-      id: 'karier-frontend-engineer',
-      rank: 3,
-      matchScore: 87,
-      title: 'Frontend & Interactive Engineer',
-      shortDescription:
-        'Membangun antarmuka web dan aplikasi interaktif dengan kode yang rapi, responsif, dan memperhatikan detail pengalaman pengguna.',
-      tags: ['Web Engineering', 'Interaksi Visual', 'Logika'],
-      matchReason:
-        'Profil Investigative–Artistic sangat cocok dengan Frontend Engineering karena menggabungkan logika pemrograman terstruktur dengan eksekusi visual serta interaksi di layar.',
-      coreCourses: [
-        'JavaScript, TypeScript & Arsitektur Web',
-        'React / Next.js & State Management',
-        'CSS Modern & Sistem Desain Komponen',
-        'Aksesibilitas & Optimasi Performa',
-      ],
-      recommendedCampuses: [
-        { name: 'Jalur Sarjana Teknik Informatika', type: 'Jalur Studi' },
-        { name: 'Jalur Sarjana Sistem Informasi', type: 'Jalur Studi' },
-        { name: 'Proyek Open Source & Aplikasi Web', type: 'Pengembangan' },
-      ],
-      graduateCareers: [
-        'Frontend Developer',
-        'Design Engineer',
-        'Full-Stack Product Engineer',
-        'Frontend Architect',
+      overview:
+        'Jurusan ini berfokus pada pemahaman proses kognitif, emosi, dinamika sosial, dan perilaku manusia menggunakan pendekatan ilmiah, observasi sistematis, serta pengolahan data penelitian.',
+      matchReasons: [
+        'Dimensi Investigative (92%) mendorong rasa ingin tahu tinggi untuk menganalisis pola pikir dan perilaku manusia secara objektif.',
+        'Skor Social (74%) dan Kerja Sama Tim (78%) mendukung kepekaan empati serta komunikasi yang konstruktif saat melakukan wawancara atau observasi.',
+        'Kreativitas dimensi Artistic (85%) membantumu menyusun pendekatan riset, asesmen, maupun edukasi perilaku yang lebih menarik dan mudah dipahami.',
       ],
     },
   ],

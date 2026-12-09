@@ -19,7 +19,7 @@ const FOOTER_INFO_DIALOGS = {
   panduan: {
     title: 'Panduan Memahami Laporan Asesmen',
     badge: 'Panduan Asesmen',
-    body: 'Laporan ini menggabungkan skor Tes Bakat, 6 dimensi minat Holland Code (RIASEC), serta evaluasi logika dan bahasa. Klik tiap dimensi pada grafik radar untuk membaca gaya belajar dan rekomendasi jurusan yang paling relevan.',
+    body: 'Laporan ini menggabungkan skor Tes Bakat dan 6 dimensi minat Holland Code (RIASEC). Klik tiap dimensi pada grafik radar untuk membaca gaya belajar dan rekomendasi jurusan yang paling relevan.',
   },
   privasi: {
     title: 'Kebijakan Privasi Siswa',
@@ -187,7 +187,6 @@ export default function AnalysisReportView({
         <RecommendationsSection
           hollandCode={report.hollandSummary.code}
           majorRecommendations={report.majorRecommendations}
-          careerRecommendations={report.careerRecommendations}
         />
       </main>
 

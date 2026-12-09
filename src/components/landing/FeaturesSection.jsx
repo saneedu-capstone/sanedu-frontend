@@ -50,8 +50,9 @@ export default function FeaturesSection() {
 
               <p className="mt-3 text-sm leading-relaxed text-blue-50/90">
                 Algoritma cerdas yang memadukan teori psikologi Holland Code
-                (RIASEC) dengan database jurusan PTN/PTS Indonesia teraktual.
-                Hasil keluar seketika tanpa perlu menunggu berhari-hari.
+                (RIASEC) dan profil bakat untuk menghasilkan rekomendasi jurusan
+                kuliah yang sesuai dengan potensi dan minatmu. Hasil keluar
+                seketika tanpa perlu menunggu berhari-hari.
               </p>
             </div>
 
