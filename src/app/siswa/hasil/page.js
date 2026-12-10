@@ -4,7 +4,7 @@ import { mockReportData } from '@/data/reportData';
 export const metadata = {
   title: 'Hasil Analisis Tes (Laporan Minat & Bakat) — Sanedu',
   description:
-    'Laporan interaktif hasil analisis minat RIASEC (Holland Code), profil bakat, serta rekomendasi jurusan kuliah dan prospek karier berbasis AI di Sanedu.',
+    'Laporan interaktif hasil analisis minat RIASEC (Holland Code), profil bakat, serta rekomendasi jurusan kuliah berbasis AI di Sanedu.',
 };
 
 export default function StudentAnalysisResultPage() {
