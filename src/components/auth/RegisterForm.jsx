@@ -6,23 +6,14 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
   CheckCircle2,
-  GraduationCap,
   Loader2,
   Lock,
   Mail,
-  School,
   User,
 } from 'lucide-react';
-import { AuthInputField, AuthSelectField } from './AuthFields';
+import { AuthInputField } from './AuthFields';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-const GRADE_OPTIONS = [
-  { value: 'Kelas 10 SMA/SMK', label: 'Kelas 10 SMA/SMK' },
-  { value: 'Kelas 11 SMA/SMK', label: 'Kelas 11 SMA/SMK' },
-  { value: 'Kelas 12 SMA/SMK', label: 'Kelas 12 SMA/SMK' },
-  { value: 'Gap Year / Alumni', label: 'Gap Year / Alumni' },
-];
 
 export default function RegisterForm() {
   const router = useRouter();
@@ -30,8 +21,6 @@ export default function RegisterForm() {
 
   const [formData, setFormData] = useState({
     fullName: '',
-    school: '',
-    gradeLevel: '',
     email: '',
     password: '',
     confirmPassword: '',
@@ -71,21 +60,12 @@ export default function RegisterForm() {
   const validate = () => {
     const nextErrors = {};
     const trimmedName = formData.fullName.trim();
-    const trimmedSchool = formData.school.trim();
     const trimmedEmail = formData.email.trim();
 
     if (!trimmedName) {
       nextErrors.fullName = 'Nama lengkap wajib diisi';
     } else if (trimmedName.length < 2) {
       nextErrors.fullName = 'Nama lengkap minimal 2 karakter';
-    }
-
-    if (!trimmedSchool) {
-      nextErrors.school = 'Asal sekolah wajib diisi';
-    }
-
-    if (!formData.gradeLevel) {
-      nextErrors.gradeLevel = 'Pilih kelas atau jenjang';
     }
 
     if (!trimmedEmail) {
@@ -101,7 +81,7 @@ export default function RegisterForm() {
     }
 
     if (!formData.confirmPassword) {
-      nextErrors.confirmPassword = 'Konfirmasi sandi wajib diisi';
+      nextErrors.confirmPassword = 'Konfirmasi kata sandi wajib diisi';
     } else if (formData.confirmPassword !== formData.password) {
       nextErrors.confirmPassword = 'Kata sandi tidak cocok';
     }
@@ -126,7 +106,7 @@ export default function RegisterForm() {
         router.push('/siswa/dashboard');
       }, 600);
       timersRef.current.push(redirectTimer);
-    }, 900);
+    }, 850);
 
     timersRef.current.push(submitTimer);
   };
@@ -144,13 +124,13 @@ export default function RegisterForm() {
   ) : null;
 
   return (
-    <div className="rounded-3xl border border-slate-200/85 bg-white/95 p-6 shadow-[0_20px_50px_-15px_rgba(10,25,49,0.09)] backdrop-blur-sm sm:p-7">
+    <div>
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#0A1931] sm:text-[1.65rem]">
+        <h1 className="text-2xl font-bold tracking-tight text-[#0A1931]">
           Buat Akun Siswa Baru
         </h1>
-        <p className="mt-1 text-sm leading-relaxed text-[#64748B]">
+        <p className="mt-1.5 text-sm leading-relaxed text-[#64748B]">
           Lengkapi data singkat di bawah ini untuk memulai tes minat &amp;
           bakat.
         </p>
@@ -160,15 +140,15 @@ export default function RegisterForm() {
       {submitSuccess && (
         <div
           role="status"
-          className="mt-4 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-700"
+          className="mt-5 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-700"
         >
           <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-          <span>Akun berhasil dibuat! Mengarahkan ke dashboard tes...</span>
+          <span>Akun berhasil dibuat! Mengarahkan ke dashboard siswa...</span>
         </div>
       )}
 
-      {/* Compact Register Form */}
-      <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-3.5">
+      {/* Register Form (API Contract: fullName, email, password, confirmPassword) */}
+      <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
         <AuthInputField
           id="register-fullname"
           name="fullName"
@@ -180,38 +160,7 @@ export default function RegisterForm() {
           autoComplete="name"
           error={errors.fullName}
           disabled={isSubmitting || submitSuccess}
-          compact
         />
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <AuthInputField
-            id="register-school"
-            name="school"
-            label="Asal Sekolah"
-            value={formData.school}
-            onChange={handleFieldChange('school')}
-            placeholder="Contoh: SMAN 1 Serang"
-            icon={School}
-            autoComplete="organization"
-            error={errors.school}
-            disabled={isSubmitting || submitSuccess}
-            compact
-          />
-
-          <AuthSelectField
-            id="register-grade"
-            name="gradeLevel"
-            label="Kelas / Jenjang"
-            value={formData.gradeLevel}
-            onChange={handleFieldChange('gradeLevel')}
-            options={GRADE_OPTIONS}
-            placeholder="Pilih kelas / jenjang"
-            icon={GraduationCap}
-            error={errors.gradeLevel}
-            disabled={isSubmitting || submitSuccess}
-            compact
-          />
-        </div>
 
         <AuthInputField
           id="register-email"
@@ -225,7 +174,6 @@ export default function RegisterForm() {
           autoComplete="email"
           error={errors.email}
           disabled={isSubmitting || submitSuccess}
-          compact
         />
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -241,13 +189,12 @@ export default function RegisterForm() {
             autoComplete="new-password"
             error={errors.password}
             disabled={isSubmitting || submitSuccess}
-            compact
           />
 
           <AuthInputField
             id="register-confirm-password"
             name="confirmPassword"
-            label="Konfirmasi Sandi"
+            label="Konfirmasi Kata Sandi"
             type="password"
             value={formData.confirmPassword}
             onChange={handleFieldChange('confirmPassword')}
@@ -257,14 +204,13 @@ export default function RegisterForm() {
             error={errors.confirmPassword}
             hint={confirmHint}
             disabled={isSubmitting || submitSuccess}
-            compact
           />
         </div>
 
         <button
           type="submit"
           disabled={isSubmitting || submitSuccess}
-          className="group mt-1.5 inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0055CC] px-5 text-sm font-semibold text-white shadow-[0_10px_24px_-6px_rgba(0,85,204,0.45)] transition-all hover:bg-[#003F99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-75"
+          className="group mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0055CC] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#003F99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-75"
         >
           {isSubmitting ? (
             <>
@@ -288,8 +234,8 @@ export default function RegisterForm() {
         </button>
       </form>
 
-      {/* Footer Link */}
-      <p className="mt-5 text-center text-sm text-[#64748B]">
+      {/* Footer Switch */}
+      <p className="mt-6 text-center text-sm text-[#64748B]">
         Sudah punya akun?{' '}
         <Link
           href="/login"

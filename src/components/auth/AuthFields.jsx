@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const BASE_CONTROL_CLASS =
@@ -104,91 +104,6 @@ export function AuthInputField({
         </p>
       ) : (
         hint || null
-      )}
-    </div>
-  );
-}
-
-/**
- * Shared select dropdown matching AuthInputField styling.
- */
-export function AuthSelectField({
-  id,
-  name,
-  label,
-  value,
-  onChange,
-  options,
-  placeholder,
-  icon: Icon,
-  error,
-  disabled = false,
-  compact = false,
-}) {
-  const errorId = `${id}-error`;
-
-  return (
-    <div className="space-y-1.5">
-      <label
-        htmlFor={id}
-        className="block text-[13px] font-semibold text-[#0A1931]"
-      >
-        {label}
-      </label>
-
-      <div className="relative">
-        {Icon && (
-          <Icon
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#64748B]"
-          />
-        )}
-
-        <select
-          id={id}
-          name={name}
-          value={value}
-          onChange={onChange}
-          disabled={disabled}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? errorId : undefined}
-          className={cn(
-            BASE_CONTROL_CLASS,
-            'cursor-pointer appearance-none pr-8 text-[13px] sm:text-sm',
-            error ? STATE_CONTROL_CLASS.error : STATE_CONTROL_CLASS.normal,
-            compact ? 'h-10.5' : 'h-11',
-            Icon ? 'pl-9' : 'pl-3.5',
-            value ? 'text-[#0A1931]' : 'text-slate-400'
-          )}
-        >
-          <option value="" disabled>
-            {placeholder}
-          </option>
-          {options.map((option) => (
-            <option
-              key={option.value}
-              value={option.value}
-              className="text-[#0A1931]"
-            >
-              {option.label}
-            </option>
-          ))}
-        </select>
-
-        <ChevronDown
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-[#64748B]"
-        />
-      </div>
-
-      {error && (
-        <p
-          id={errorId}
-          role="alert"
-          className="text-xs font-medium text-rose-600"
-        >
-          {error}
-        </p>
       )}
     </div>
   );

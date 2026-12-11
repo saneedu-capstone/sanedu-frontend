@@ -123,8 +123,8 @@ export function IncompleteInterestModal({
         </h2>
 
         <p className="mt-1.5 text-sm leading-relaxed text-[#64748B]">
-          Yuk lengkapi semua pernyataan di Tes Minat sebelum melanjutkan ke
-          Tahap 3 agar pemetaan RIASEC-mu akurat.
+          Yuk lengkapi semua pernyataan di Tes Minat sebelum menyelesaikan
+          asesmen agar pemetaan RIASEC-mu akurat.
         </p>
 
         <div className="mt-4 max-h-36 overflow-y-auto rounded-xl border border-slate-100 bg-[#FAFAFC] p-3">

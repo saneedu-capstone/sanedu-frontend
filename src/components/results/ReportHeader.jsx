@@ -61,8 +61,7 @@ export default function ReportHeader({
           {/* Kiri: Identitas Siswa, Tipografi Besar & Ringkasan */}
           <div className="lg:col-span-8">
             <p className="text-xs font-semibold tracking-wider text-[#0055CC] uppercase">
-              HASIL ANALISIS AI • {studentProfile.name} ({studentProfile.school}
-              )
+              HASIL ANALISIS AI • {studentProfile.name}
             </p>
 
             <div className="mt-2.5 flex flex-wrap items-center gap-3">

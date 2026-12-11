@@ -3,21 +3,17 @@
 import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
-  ChevronDown,
   Eye,
   EyeOff,
   Loader2,
   Lock,
   Mail,
-  School,
   ShieldCheck,
   User,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  STUDENT_GRADE_OPTIONS,
-  STUDENT_MAJOR_OPTIONS,
   getAvatarInitial,
   updateStudentPassword,
   updateStudentProfile,
@@ -122,14 +118,8 @@ export default function ProfileAccountModal({
   const [activeTab, setActiveTab] = useState('profile');
 
   // Tab 1: Data Siswa
-  const [profileForm, setProfileForm] = useState({
-    fullName: studentProfile.fullName || 'Budi Santoso',
-    email: studentProfile.email || 'budi.santoso@siswa.sch.id',
-    schoolName: studentProfile.schoolName || 'SMAN 1 Serang',
-    grade: studentProfile.grade || 'Kelas 12',
-    major: studentProfile.major || 'IPA / Saintek',
-  });
-  const [profileErrors, setProfileErrors] = useState({});
+  const [fullName, setFullName] = useState(studentProfile.name);
+  const [fullNameError, setFullNameError] = useState('');
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   // Tab 2: Keamanan Akun (Ganti Kata Sandi)
@@ -142,8 +132,8 @@ export default function ProfileAccountModal({
   const [isSavingPassword, setIsSavingPassword] = useState(false);
 
   const isBusy = isSavingProfile || isSavingPassword;
-  const previewInitial = getAvatarInitial(profileForm.fullName);
-  const previewName = profileForm.fullName.trim() || 'Siswa Sanedu';
+  const previewInitial = getAvatarInitial(fullName);
+  const previewName = fullName.trim() || 'Siswa Sanedu';
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -161,51 +151,24 @@ export default function ProfileAccountModal({
     onClose();
   };
 
-  const handleProfileChange = (field) => (event) => {
-    const nextValue = event.target.value;
-    setProfileForm((prev) => ({ ...prev, [field]: nextValue }));
-    if (profileErrors[field]) {
-      setProfileErrors((prev) => ({ ...prev, [field]: '' }));
-    }
-  };
-
-  const validateProfileForm = () => {
-    const nextErrors = {};
-    const trimmedName = profileForm.fullName.trim();
-    const trimmedSchool = profileForm.schoolName.trim();
-
-    if (!trimmedName) {
-      nextErrors.fullName = 'Nama lengkap wajib diisi';
-    } else if (trimmedName.length < 2) {
-      nextErrors.fullName = 'Nama lengkap minimal 2 karakter';
-    }
-
-    if (!trimmedSchool) {
-      nextErrors.schoolName = 'Asal sekolah wajib diisi';
-    } else if (trimmedSchool.length < 3) {
-      nextErrors.schoolName = 'Nama sekolah minimal 3 karakter';
-    }
-
-    if (!profileForm.grade) {
-      nextErrors.grade = 'Pilih kelas saat ini';
-    }
-
-    if (!profileForm.major) {
-      nextErrors.major = 'Pilih peminatan atau jurusan';
-    }
-
-    setProfileErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
-  };
-
   const handleProfileSubmit = async (event) => {
     event.preventDefault();
     if (isBusy) return;
-    if (!validateProfileForm()) return;
+    const trimmedName = fullName.trim();
+    if (!trimmedName) {
+      setFullNameError('Nama lengkap wajib diisi');
+      return;
+    }
+    if (trimmedName.length < 2) {
+      setFullNameError('Nama lengkap minimal 2 karakter');
+      return;
+    }
 
     setIsSavingProfile(true);
     try {
-      const updatedFields = await updateStudentProfile(profileForm);
+      const updatedFields = await updateStudentProfile({
+        fullName: trimmedName,
+      });
       onProfileSaved(updatedFields);
       toast.success('Profil berhasil diperbarui');
       onClose();
@@ -296,6 +259,7 @@ export default function ProfileAccountModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="profile-modal-title"
+      aria-describedby="profile-modal-description"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A1931]/40 p-4 backdrop-blur-xs"
       onClick={handleBackdropClose}
     >
@@ -322,6 +286,14 @@ export default function ProfileAccountModal({
             <X className="size-4" aria-hidden="true" />
           </button>
         </div>
+
+        <p
+          id="profile-modal-description"
+          className="mt-1 text-sm leading-relaxed text-[#64748B]"
+        >
+          Perbarui nama tampilanmu agar informasi pada laporan hasil tes selalu
+          akurat.
+        </p>
 
         {/* Tab Switcher Ringkas */}
         <div
@@ -418,38 +390,41 @@ export default function ProfileAccountModal({
                     id="profile-full-name"
                     name="fullName"
                     type="text"
-                    value={profileForm.fullName}
-                    onChange={handleProfileChange('fullName')}
+                    value={fullName}
+                    onChange={(event) => {
+                      setFullName(event.target.value);
+                      setFullNameError('');
+                    }}
                     placeholder="Contoh: Budi Santoso"
                     autoComplete="name"
                     disabled={isSavingProfile}
-                    aria-invalid={Boolean(profileErrors.fullName)}
+                    aria-invalid={Boolean(fullNameError)}
                     aria-describedby={
-                      profileErrors.fullName
+                      fullNameError
                         ? 'profile-full-name-error'
                         : undefined
                     }
                     className={cn(
                       INPUT_BASE_CLASS,
                       'pr-3.5 pl-9 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400',
-                      profileErrors.fullName
+                      fullNameError
                         ? INPUT_STATE_CLASS.error
                         : INPUT_STATE_CLASS.normal
                     )}
                   />
                 </div>
-                {profileErrors.fullName && (
+                {fullNameError && (
                   <p
                     id="profile-full-name-error"
                     role="alert"
                     className="text-xs font-medium text-rose-600"
                   >
-                    {profileErrors.fullName}
+                    {fullNameError}
                   </p>
                 )}
               </div>
 
-              {/* 2. Email Siswa (Read-only / Disabled) */}
+              {/* 2. Email Siswa */}
               <div className="space-y-1.5">
                 <label
                   htmlFor="profile-email"
@@ -466,11 +441,10 @@ export default function ProfileAccountModal({
                     id="profile-email"
                     name="email"
                     type="email"
-                    value={profileForm.email}
+                    value={studentProfile.email}
                     readOnly
-                    disabled
                     aria-describedby="profile-email-hint"
-                    className="h-11 w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 pr-9 pl-9 text-sm text-slate-400 outline-none"
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pr-9 pl-9 text-sm text-[#64748B] focus-visible:outline-2 focus-visible:outline-[#0055CC]"
                   />
                   <Lock
                     aria-hidden="true"
@@ -480,145 +454,6 @@ export default function ProfileAccountModal({
                 <p id="profile-email-hint" className="text-xs text-[#64748B]">
                   Email digunakan untuk masuk dan tidak dapat diubah
                 </p>
-              </div>
-
-              {/* 3. Asal Sekolah (SMA/SMK) */}
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="profile-school-name"
-                  className="block text-[13px] font-semibold text-[#0A1931]"
-                >
-                  Asal Sekolah (SMA/SMK)
-                </label>
-                <div className="relative">
-                  <School
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#64748B]"
-                  />
-                  <input
-                    id="profile-school-name"
-                    name="schoolName"
-                    type="text"
-                    value={profileForm.schoolName}
-                    onChange={handleProfileChange('schoolName')}
-                    placeholder="Contoh: SMAN 1 Serang / SMKN 1 Pandeglang"
-                    autoComplete="organization"
-                    disabled={isSavingProfile}
-                    aria-invalid={Boolean(profileErrors.schoolName)}
-                    aria-describedby={
-                      profileErrors.schoolName
-                        ? 'profile-school-name-error'
-                        : undefined
-                    }
-                    className={cn(
-                      INPUT_BASE_CLASS,
-                      'pr-3.5 pl-9 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400',
-                      profileErrors.schoolName
-                        ? INPUT_STATE_CLASS.error
-                        : INPUT_STATE_CLASS.normal
-                    )}
-                  />
-                </div>
-                {profileErrors.schoolName && (
-                  <p
-                    id="profile-school-name-error"
-                    role="alert"
-                    className="text-xs font-medium text-rose-600"
-                  >
-                    {profileErrors.schoolName}
-                  </p>
-                )}
-              </div>
-
-              {/* 4. Kelas & Jurusan */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="flex flex-col justify-between space-y-1.5">
-                  <label
-                    htmlFor="profile-grade"
-                    className="block text-[13px] font-semibold text-[#0A1931]"
-                  >
-                    Kelas
-                  </label>
-                  <div className="relative">
-                    <select
-                      id="profile-grade"
-                      name="grade"
-                      value={profileForm.grade}
-                      onChange={handleProfileChange('grade')}
-                      disabled={isSavingProfile}
-                      aria-invalid={Boolean(profileErrors.grade)}
-                      className={cn(
-                        INPUT_BASE_CLASS,
-                        'cursor-pointer appearance-none pr-8 pl-3 text-[13px] disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 sm:text-sm',
-                        profileErrors.grade
-                          ? INPUT_STATE_CLASS.error
-                          : INPUT_STATE_CLASS.normal
-                      )}
-                    >
-                      {STUDENT_GRADE_OPTIONS.map((gradeOption) => (
-                        <option key={gradeOption} value={gradeOption}>
-                          {gradeOption}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-[#64748B]"
-                    />
-                  </div>
-                  {profileErrors.grade && (
-                    <p
-                      role="alert"
-                      className="text-xs font-medium text-rose-600"
-                    >
-                      {profileErrors.grade}
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex flex-col justify-between space-y-1.5">
-                  <label
-                    htmlFor="profile-major"
-                    className="block text-[13px] font-semibold text-[#0A1931]"
-                  >
-                    Peminatan / Jurusan Sekolah
-                  </label>
-                  <div className="relative">
-                    <select
-                      id="profile-major"
-                      name="major"
-                      value={profileForm.major}
-                      onChange={handleProfileChange('major')}
-                      disabled={isSavingProfile}
-                      aria-invalid={Boolean(profileErrors.major)}
-                      className={cn(
-                        INPUT_BASE_CLASS,
-                        'cursor-pointer appearance-none pr-8 pl-3 text-[13px] disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 sm:text-sm',
-                        profileErrors.major
-                          ? INPUT_STATE_CLASS.error
-                          : INPUT_STATE_CLASS.normal
-                      )}
-                    >
-                      {STUDENT_MAJOR_OPTIONS.map((majorOption) => (
-                        <option key={majorOption} value={majorOption}>
-                          {majorOption}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-[#64748B]"
-                    />
-                  </div>
-                  {profileErrors.major && (
-                    <p
-                      role="alert"
-                      className="text-xs font-medium text-rose-600"
-                    >
-                      {profileErrors.major}
-                    </p>
-                  )}
-                </div>
               </div>
             </div>
 

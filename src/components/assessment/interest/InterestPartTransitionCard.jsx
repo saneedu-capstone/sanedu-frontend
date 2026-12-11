@@ -58,8 +58,8 @@ export default function InterestPartTransitionCard({
         className="mt-4 text-2xl font-bold tracking-tight text-[#0A1931]"
       >
         {isPartOne
-          ? 'Bagian I (Aktivitas) Selesai! 🎉'
-          : 'Bagian II (Kemampuan) Selesai! 🚀'}
+          ? 'Bagian I (Aktivitas) Selesai!'
+          : 'Bagian II (Kemampuan) Selesai!'}
       </h1>
 
       <p className="mx-auto mt-2.5 max-w-md text-sm leading-relaxed text-[#64748B] sm:text-[15px]">

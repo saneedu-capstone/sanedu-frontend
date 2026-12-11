@@ -47,7 +47,7 @@ export default function StageCompletionCard({
         id="stage-completion-title"
         className="mt-4 text-2xl font-bold tracking-tight text-[#0A1931] sm:text-[26px]"
       >
-        Mantap! Tahap 1: Tes Bakat Selesai 🎉
+        Mantap! Tahap 1: Tes Bakat Selesai
       </h1>
 
       <p className="mx-auto mt-2.5 max-w-md text-sm leading-relaxed text-[#64748B] sm:text-[15px]">
@@ -87,8 +87,8 @@ export default function StageCompletionCard({
         </p>
         <p className="mt-1 text-xs leading-relaxed text-[#64748B]">
           Kembali ke Dashboard Siswa untuk melanjutkan ke Tahap 2 (210
-          pernyataan pilihan cepat Suka / Tidak Suka) agar hasil rekomendasi AI
-          semakin akurat.
+          pernyataan pilihan cepat Suka / Tidak Suka) agar hasil analisis dan
+          rekomendasi jurusanmu semakin akurat.
         </p>
       </div>
 

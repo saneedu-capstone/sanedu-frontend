@@ -1,3 +1,5 @@
+import { DEFAULT_STUDENT_PROFILE } from '@/lib/studentProfile';
+
 // TODO: Ganti konstanta mockReportData berikut dengan respons API AI backend
 // (misal GET /api/assessments/latest-report) saat integrasi penuh siap.
 
@@ -7,14 +9,7 @@ export const mockReportData = {
     completedAt: '24 Okt 2026',
     version: 'AI Engine v2.4',
   },
-  studentProfile: {
-    id: 'std-001',
-    name: 'Budi Santoso',
-    shortName: 'Budi',
-    initial: 'B',
-    school: 'SMAN 1 Serang',
-    grade: 'Kelas XII',
-  },
+  studentProfile: DEFAULT_STUDENT_PROFILE,
   hollandSummary: {
     code: 'IA',
     title: 'Investigative – Artistic',

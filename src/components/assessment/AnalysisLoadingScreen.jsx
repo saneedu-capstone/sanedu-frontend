@@ -2,19 +2,18 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  ArrowRight,
-  CheckCircle2,
-  Loader2,
-  RotateCcw,
-  Sparkles,
-} from 'lucide-react';
-import { AI_PROCESSING_STAGES } from '@/data/evaluationQuestions';
+import { ArrowRight, CheckCircle2, Loader2, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export default function AiAnalysisLoadingScreen({ onBackToReview }) {
+const ANALYSIS_PROCESSING_STAGES = [
+  'Menghitung skor gaya belajar & potensi Tes Bakat...',
+  'Menyusun Peta Bakat & Minat RIASEC-mu...',
+  'Mencocokkan Profil dengan Rekomendasi Jurusan...',
+  'Menyiapkan laporan hasil analisis lengkap...',
+];
+
+export default function AnalysisLoadingScreen() {
   const router = useRouter();
   const [progress, setProgress] = useState(0);
 
@@ -29,13 +28,23 @@ export default function AiAnalysisLoadingScreen({ onBackToReview }) {
         }
         return prev + 1;
       });
-    }, 40); // 100 langkah × 40ms = ~4 detik
+    }, 30); // 100 langkah × 30ms = ~3 detik
 
     return () => clearInterval(intervalId);
   }, []);
 
+  useEffect(() => {
+    if (!isDone) return undefined;
+
+    const redirectTimer = setTimeout(() => {
+      router.push('/hasil');
+    }, 450);
+
+    return () => clearTimeout(redirectTimer);
+  }, [isDone, router]);
+
   const handleOpenResults = () => {
-    router.push('/siswa/hasil');
+    router.push('/hasil');
   };
 
   return (
@@ -52,7 +61,7 @@ export default function AiAnalysisLoadingScreen({ onBackToReview }) {
 
       <section
         aria-live="polite"
-        aria-labelledby="ai-analysis-heading"
+        aria-labelledby="analysis-loading-heading"
         className="relative z-10 w-full max-w-lg rounded-3xl border border-slate-200/80 bg-white p-6 text-center shadow-xl sm:p-8"
       >
         {/* Visual Utama: Logo Sanedu + Pulse Ring */}
@@ -97,25 +106,23 @@ export default function AiAnalysisLoadingScreen({ onBackToReview }) {
 
         {/* Judul */}
         <h1
-          id="ai-analysis-heading"
+          id="analysis-loading-heading"
           className="mt-5 text-xl font-bold tracking-tight text-[#0A1931] sm:text-2xl"
         >
-          {isDone
-            ? 'Analisis Selesai! 🎉'
-            : 'AI Sanedu Sedang Mengolah Peta Potensimu...'}
+          {isDone ? 'Hasil Analisis Siap!' : 'Memproses Hasil Analisis...'}
         </h1>
 
         <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
           {isDone
-            ? 'Seluruh data Tes Bakat, Tes Minat (RIASEC), dan Evaluasi Singkatmu telah selesai dikompilasi.'
-            : 'Mohon tunggu sebentar, engine AI kami sedang memetakan kecenderungan bakat, minat, dan rekomendasi jurusanmu.'}
+            ? 'Seluruh data Tes Bakat dan Tes Minat (RIASEC) telah selesai dikompilasi. Mengarahkan ke halaman hasil...'
+            : 'Mohon tunggu sebentar, sistem sedang menyusun peta potensi dan rekomendasi jurusan terbaik berdasarkan jawabanmu.'}
         </p>
 
         {/* Progress Bar Halus 0% - 100% */}
         <div className="mt-6">
           <div className="mb-1.5 flex items-center justify-between text-xs">
             <span className="font-medium text-[#64748B]">
-              {isDone ? 'Pemrosesan selesai' : 'Memproses analisis AI'}
+              {isDone ? 'Pemrosesan selesai' : 'Memproses hasil analisis'}
             </span>
             <span className="font-bold text-[#0055CC] tabular-nums">
               {progress}%
@@ -123,7 +130,7 @@ export default function AiAnalysisLoadingScreen({ onBackToReview }) {
           </div>
           <div
             role="progressbar"
-            aria-label="Progres analisis AI Sanedu"
+            aria-label="Progres pemrosesan hasil analisis"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={progress}
@@ -138,7 +145,7 @@ export default function AiAnalysisLoadingScreen({ onBackToReview }) {
 
         {/* Daftar 4 Tahapan Proses */}
         <ul className="mt-6 space-y-2.5 text-left">
-          {AI_PROCESSING_STAGES.map((stageLabel, index) => {
+          {ANALYSIS_PROCESSING_STAGES.map((stageLabel, index) => {
             const isStageCompleted = progress >= (index + 1) * 25;
             const isStageActive =
               !isDone && progress >= index * 25 && progress < (index + 1) * 25;
@@ -179,38 +186,19 @@ export default function AiAnalysisLoadingScreen({ onBackToReview }) {
           })}
         </ul>
 
-        {/* Tombol Ready State setelah 100% */}
         {isDone && (
-          <div className="mt-6 space-y-3">
+          <div className="mt-6">
             <button
               type="button"
               onClick={handleOpenResults}
-              className="group inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0055CC] to-[#0070F3] px-6 py-3 text-sm font-semibold text-white shadow-md shadow-blue-600/25 transition-all hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC]"
+              className="group inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0055CC] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#003F99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC]"
             >
-              <span>Lihat Hasil Rekomendasi Jurusan</span>
+              <span>Lihat Hasil Analisis</span>
               <ArrowRight
                 className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
                 aria-hidden="true"
               />
             </button>
-
-            <div className="flex flex-col items-center justify-center gap-2 sm:flex-row">
-              <Link
-                href="/siswa/dashboard"
-                className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-[#0A1931] transition-colors hover:bg-slate-50 sm:w-auto"
-              >
-                Kembali ke Dashboard Siswa
-              </Link>
-
-              <button
-                type="button"
-                onClick={onBackToReview}
-                className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-[#64748B] transition-colors hover:text-[#0055CC]"
-              >
-                <RotateCcw className="size-3.5" aria-hidden="true" />
-                <span>Tinjau Jawaban Evaluasi</span>
-              </button>
-            </div>
           </div>
         )}
       </section>

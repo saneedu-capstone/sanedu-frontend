@@ -1,29 +1,9 @@
 export const DEFAULT_STUDENT_PROFILE = {
   id: 'std-001',
-  fullName: 'Budi Santoso',
+  name: 'Budi Santoso',
   email: 'budi.santoso@siswa.sch.id',
-  schoolName: 'SMAN 1 Serang',
-  grade: 'Kelas 12',
-  major: 'IPA / Saintek',
   role: 'Siswa',
-  isActive: true,
-  statusLabel: 'Pendaftaran Aktif',
 };
-
-export const STUDENT_GRADE_OPTIONS = [
-  'Kelas 10',
-  'Kelas 11',
-  'Kelas 12',
-  'Alumni / Gap Year',
-];
-
-export const STUDENT_MAJOR_OPTIONS = [
-  'IPA / Saintek',
-  'IPS / Soshum',
-  'SMK Teknik / TI',
-  'SMK Bisnis / Akuntansi',
-  'Kurikulum Merdeka (Umum)',
-];
 
 /**
  * Extracts a short display first name from a student's full name.
@@ -42,37 +22,14 @@ export function getAvatarInitial(fullName) {
   return trimmed ? trimmed.charAt(0).toUpperCase() : 'S';
 }
 
-/**
- * Normalizes student profile state so both backend-ready fields
- * (fullName, email, schoolName, grade, major) and UI fields (name, initial, school)
- * stay synchronized across all dashboard components.
- */
 export function normalizeStudentProfile(rawProfile = {}) {
-  const fullName = String(
-    rawProfile.fullName || rawProfile.name || DEFAULT_STUDENT_PROFILE.fullName
-  ).trim();
-  const schoolName = String(
-    rawProfile.schoolName ||
-      rawProfile.school ||
-      DEFAULT_STUDENT_PROFILE.schoolName
-  ).trim();
-  const email = String(
-    rawProfile.email || DEFAULT_STUDENT_PROFILE.email
-  ).trim();
-  const grade = rawProfile.grade || DEFAULT_STUDENT_PROFILE.grade;
-  const major = rawProfile.major || DEFAULT_STUDENT_PROFILE.major;
-
   return {
-    ...DEFAULT_STUDENT_PROFILE,
-    ...rawProfile,
-    fullName,
-    email,
-    schoolName,
-    grade,
-    major,
-    name: getFirstName(fullName),
-    initial: getAvatarInitial(fullName),
-    school: schoolName,
+    id: rawProfile.id ?? DEFAULT_STUDENT_PROFILE.id,
+    name: String(
+      rawProfile.fullName || rawProfile.name || DEFAULT_STUDENT_PROFILE.name
+    ).trim(),
+    email: String(rawProfile.email || DEFAULT_STUDENT_PROFILE.email).trim(),
+    role: rawProfile.role ?? DEFAULT_STUDENT_PROFILE.role,
   };
 }
 
@@ -83,9 +40,6 @@ export function normalizeStudentProfile(rawProfile = {}) {
 export async function updateStudentProfile(payload) {
   const requestBody = {
     fullName: String(payload.fullName || '').trim(),
-    schoolName: String(payload.schoolName || '').trim(),
-    grade: payload.grade,
-    major: payload.major,
   };
 
   // TODO: Integrasikan dengan instance axios saat endpoint backend siap:

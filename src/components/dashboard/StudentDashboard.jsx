@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, CheckCircle2, LogOut, ShieldCheck, X } from 'lucide-react';
 import { normalizeStudentProfile } from '@/lib/studentProfile';
@@ -12,11 +12,48 @@ import DashboardNavbar from './DashboardNavbar';
 import DashboardSidebar from './DashboardSidebar';
 import ProfileAccountModal from './ProfileAccountModal';
 
+const TALENT_STORAGE_KEY = 'sanedu_talent_assessment_v1';
+const INTEREST_STORAGE_KEY = 'sanedu_interest_assessment_v1';
+
+const SERVER_COMPLETION_SNAPSHOT = '0:0';
+
+function readStageCompletionSnapshot() {
+  if (typeof window === 'undefined') return SERVER_COMPLETION_SNAPSHOT;
+  try {
+    const stage1Raw = window.localStorage.getItem(TALENT_STORAGE_KEY);
+    const stage2Raw = window.localStorage.getItem(INTEREST_STORAGE_KEY);
+    const stage1Done = stage1Raw
+      ? Boolean(JSON.parse(stage1Raw)?.isCompleted)
+      : false;
+    const stage2Done = stage2Raw
+      ? Boolean(JSON.parse(stage2Raw)?.isCompleted)
+      : false;
+    return `${stage1Done ? 1 : 0}:${stage2Done ? 1 : 0}`;
+  } catch {
+    return SERVER_COMPLETION_SNAPSHOT;
+  }
+}
+
+function subscribeToCompletionStorage(callback) {
+  if (typeof window === 'undefined') return () => {};
+  const handleStorage = (event) => {
+    if (
+      !event.key ||
+      event.key === TALENT_STORAGE_KEY ||
+      event.key === INTEREST_STORAGE_KEY
+    ) {
+      callback();
+    }
+  };
+  window.addEventListener('storage', handleStorage);
+  return () => window.removeEventListener('storage', handleStorage);
+}
+
 const INFO_DIALOG_CONTENT = {
   privasi: {
     title: 'Kebijakan Privasi Siswa',
     badge: 'Keamanan Data',
-    body: 'Seluruh jawaban asesmen dan profil akademikmu dienkripsi dan hanya digunakan oleh engine AI Sanedu untuk memetakan minat, bakat, serta rekomendasi jurusan SMA/SMK. Data siswa tidak dibagikan ke pihak ketiga tanpa persetujuan.',
+    body: 'Seluruh jawaban asesmen dan data akunmu dienkripsi dan hanya digunakan oleh engine AI Sanedu untuk memetakan minat, bakat, serta rekomendasi jurusan SMA/SMK. Data siswa tidak dibagikan ke pihak ketiga tanpa persetujuan.',
   },
   bantuan: {
     title: 'Pusat Bantuan Siswa',
@@ -68,7 +105,48 @@ export default function StudentDashboard({
   const [infoDialogKey, setInfoDialogKey] = useState(null);
   const [launchNotice, setLaunchNotice] = useState(null);
 
-  const activeStep = assessmentSteps.find((step) => step.status === 'active');
+  const completionSnapshot = useSyncExternalStore(
+    subscribeToCompletionStorage,
+    readStageCompletionSnapshot,
+    () => SERVER_COMPLETION_SNAPSHOT
+  );
+
+  const resolvedSteps = useMemo(() => {
+    const [stage1Flag, stage2Flag] = completionSnapshot.split(':');
+    const stage1Done = stage1Flag === '1';
+    const stage2Done = stage2Flag === '1';
+
+    return assessmentSteps
+      .filter((step) => step.stepNumber === 1 || step.stepNumber === 2)
+      .map((step) => {
+        if (step.stepNumber === 1) {
+          return {
+            ...step,
+            status: stage1Done ? 'completed' : 'active',
+            statusLabel: stage1Done ? 'Selesai' : 'Siap Dikerjakan',
+          };
+        }
+
+        if (step.stepNumber === 2) {
+          return {
+            ...step,
+            status: stage2Done
+              ? 'completed'
+              : stage1Done
+                ? 'active'
+                : 'available',
+            statusLabel: stage2Done ? 'Selesai' : 'Siap Dikerjakan',
+          };
+        }
+
+        return step;
+      });
+  }, [assessmentSteps, completionSnapshot]);
+
+  const activeStep = resolvedSteps.find((step) => step.status === 'active');
+  const allCompleted =
+    resolvedSteps.length === 2 &&
+    resolvedSteps.every((step) => step.status === 'completed');
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -84,27 +162,24 @@ export default function StudentDashboard({
   }, []);
 
   const handleStartStep = (step) => {
+    if (step.stepNumber !== 1 && step.stepNumber !== 2) return;
     setLaunchNotice(null);
     setSelectedStep(step);
   };
 
   const handleConfirmStartStep = () => {
     if (!selectedStep) return;
-    const targetHref = selectedStep.href;
+    const { stepNumber, href } = selectedStep;
     setSelectedStep(null);
 
-    if (
-      targetHref === '/siswa/tes/bakat' ||
-      targetHref === '/siswa/tes/minat' ||
-      targetHref === '/siswa/tes/evaluasi'
-    ) {
-      router.push(targetHref);
+    if (stepNumber === 1) {
+      router.push(href || '/siswa/tes/bakat');
       return;
     }
 
-    setLaunchNotice(
-      `Sesi "${selectedStep.title}" siap dimulai (target rute: ${targetHref}).`
-    );
+    if (stepNumber === 2) {
+      router.push(href || '/siswa/tes/minat');
+    }
   };
 
   const handleConfirmLogout = () => {
@@ -188,21 +263,22 @@ export default function StudentDashboard({
             <>
               <DashboardHeader
                 studentProfile={profile}
-                assessmentSteps={assessmentSteps}
+                assessmentSteps={resolvedSteps}
               />
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 <AssessmentRoadmap
-                  assessmentSteps={assessmentSteps}
+                  assessmentSteps={resolvedSteps}
                   onStartStep={handleStartStep}
                 />
-                <DashboardSidebar studentProfile={profile} />
+                <DashboardSidebar />
               </div>
             </>
           ) : (
             <AssessmentHistoryView
               studentProfile={profile}
               activeStep={activeStep}
+              allCompleted={allCompleted}
               onGoToBeranda={() => setActiveTab('beranda')}
               onStartStep={handleStartStep}
             />

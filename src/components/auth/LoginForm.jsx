@@ -87,18 +87,18 @@ export default function LoginForm() {
   };
 
   return (
-    <div className="rounded-3xl border border-slate-200/85 bg-white/95 p-6 shadow-[0_20px_50px_-15px_rgba(10,25,49,0.09)] backdrop-blur-sm sm:p-8">
+    <div>
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#0A1931] sm:text-[1.7rem]">
-          Masuk ke Akun Sanedu
+        <h1 className="text-2xl font-bold tracking-tight text-[#0A1931]">
+          Masuk ke Akunmu
         </h1>
         <p className="mt-1.5 text-sm leading-relaxed text-[#64748B]">
-          Masukkan email dan kata sandi akun siswamu.
+          Masukkan email dan kata sandi yang sudah terdaftar.
         </p>
       </div>
 
-      {/* Feedback banners */}
+      {/* Feedback Banners */}
       {submitSuccess && (
         <div
           role="status"
@@ -191,7 +191,7 @@ export default function LoginForm() {
         <button
           type="submit"
           disabled={isSubmitting || submitSuccess}
-          className="group mt-2 inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0055CC] px-5 text-sm font-semibold text-white shadow-[0_10px_24px_-6px_rgba(0,85,204,0.45)] transition-all hover:bg-[#003F99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-75"
+          className="group mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0055CC] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#003F99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-75"
         >
           {isSubmitting ? (
             <>
@@ -205,7 +205,7 @@ export default function LoginForm() {
             </>
           ) : (
             <>
-              <span>Masuk Sekarang</span>
+              <span>Masuk ke Dashboard</span>
               <ArrowRight
                 className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
                 aria-hidden="true"
@@ -215,14 +215,14 @@ export default function LoginForm() {
         </button>
       </form>
 
-      {/* Footer Link */}
+      {/* Footer Switch */}
       <p className="mt-6 text-center text-sm text-[#64748B]">
         Belum punya akun?{' '}
         <Link
           href="/register"
           className="font-semibold text-[#0055CC] transition-colors hover:text-[#003F99]"
         >
-          Daftar Gratis
+          Daftar sekarang
         </Link>
       </p>
     </div>

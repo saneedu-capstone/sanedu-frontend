@@ -17,7 +17,7 @@ const statusFilters = [
 ];
 
 const columns = [
-  'Siswa & Sekolah',
+  'Siswa',
   'Status Asesmen',
   'Skor Dominan',
   'Rekomendasi Jurusan AI #1',
@@ -31,8 +31,8 @@ function StudentRow({ student, onSelect }) {
     ? getTopRiasecScores(getRiasecRecap(student.riasecScores))
     : [];
   const recommendation = completed ? student.recommendations[0] : null;
-  const initials = student.fullName
-    .split(' ')
+  const initials = student.name
+    .split(/\s+/)
     .slice(0, 2)
     .map((part) => part[0])
     .join('');
@@ -57,11 +57,10 @@ function StudentRow({ student, onSelect }) {
           </span>
           <div>
             <p className="text-sm font-semibold whitespace-nowrap text-[#0A1931]">
-              {student.fullName}
+              {student.name}
             </p>
             <p className="mt-1 text-xs font-medium text-[#64748B]">
-              {student.schoolName}{' '}
-              <span className="whitespace-nowrap">• Kelas {student.grade}</span>
+              {student.email}
             </p>
           </div>
         </div>
@@ -88,7 +87,7 @@ function StudentRow({ student, onSelect }) {
       <td className="px-3 py-3.5">
         {recommendation ? (
           <span className="font-semibold text-[#0A1931]">
-            {recommendation.major}{' '}
+            {recommendation.title}{' '}
             <span className="font-medium whitespace-nowrap text-[#64748B]">
               ({recommendation.match}%)
             </span>
@@ -109,7 +108,7 @@ function StudentRow({ student, onSelect }) {
       <td className="px-4 py-3.5 text-right md:pr-5">
         <button
           type="button"
-          aria-label={`Lihat Detail — ${student.fullName}`}
+          aria-label={`Lihat Detail — ${student.name}`}
           aria-haspopup="dialog"
           onClick={(event) => {
             event.stopPropagation();
@@ -154,9 +153,9 @@ export default function AdminStudentsTable({
             <input
               ref={searchInputRef}
               type="search"
-              aria-label="Cari nama siswa atau sekolah"
+              aria-label="Cari nama atau email siswa"
               aria-controls="admin-students-table"
-              placeholder="Cari nama siswa atau sekolah..."
+              placeholder="Cari nama atau email siswa..."
               value={search}
               onChange={(event) => onSearchChange(event.target.value)}
               className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-9 pl-9 text-sm text-[#0A1931] placeholder:text-[#64748B] focus-visible:border-[#0055CC] focus-visible:outline-2 focus-visible:outline-[#0055CC]/20 [&::-webkit-search-cancel-button]:hidden"

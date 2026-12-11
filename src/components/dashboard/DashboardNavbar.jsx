@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronDown, LogOut, UserCog } from 'lucide-react';
+import { getAvatarInitial, getFirstName } from '@/lib/studentProfile';
 import { cn } from '@/lib/utils';
 
 const DASHBOARD_TABS = [
@@ -23,16 +24,9 @@ export default function DashboardNavbar({
   const menuContainerRef = useRef(null);
   const triggerButtonRef = useRef(null);
 
-  const displayName =
-    studentProfile?.name ||
-    studentProfile?.fullName?.trim()?.split(/\s+/)?.[0] ||
-    'Siswa';
-  const fullName = studentProfile?.fullName || displayName;
-  const email = studentProfile?.email || 'budi.santoso@siswa.sch.id';
-  const schoolBadge =
-    studentProfile?.schoolName || studentProfile?.school || 'SMAN 1 Serang';
-  const initial =
-    studentProfile?.initial || fullName.charAt(0)?.toUpperCase() || 'S';
+  const { name, email } = studentProfile;
+  const displayName = getFirstName(name);
+  const initial = getAvatarInitial(name);
 
   useEffect(() => {
     if (!isMenuOpen) return undefined;
@@ -137,7 +131,7 @@ export default function DashboardNavbar({
             onClick={() => setIsMenuOpen((prev) => !prev)}
             aria-haspopup="menu"
             aria-expanded={isMenuOpen}
-            aria-label={`Menu profil ${fullName}`}
+            aria-label={`Menu profil ${name}`}
             className={cn(
               'flex cursor-pointer items-center gap-2 rounded-full border bg-white py-1 pr-2.5 pl-1.5 shadow-2xs transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC]',
               isMenuOpen
@@ -152,17 +146,8 @@ export default function DashboardNavbar({
               {initial}
             </span>
 
-            <div className="hidden text-left sm:block">
-              <p className="max-w-[120px] truncate text-xs leading-tight font-semibold text-[#0A1931]">
-                Halo, {displayName}
-              </p>
-              <p className="text-[10px] leading-tight font-medium text-[#64748B]">
-                {studentProfile?.role || 'Siswa'}
-              </p>
-            </div>
-
-            <span className="inline-flex max-w-[115px] items-center rounded-full bg-[#EBF3FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#0055CC] sm:max-w-[160px]">
-              <span className="truncate">{schoolBadge}</span>
+            <span className="max-w-[90px] truncate text-xs leading-tight font-semibold text-[#0A1931] sm:max-w-[120px]">
+              Halo, {displayName}
             </span>
 
             <ChevronDown
@@ -183,7 +168,7 @@ export default function DashboardNavbar({
               {/* Header Ringkas Dropdown */}
               <div className="border-b border-slate-100 px-3 py-2">
                 <p className="truncate text-xs font-semibold text-[#0A1931]">
-                  {fullName}
+                  {name}
                 </p>
                 <p className="mt-0.5 truncate text-xs text-slate-400">
                   {email}

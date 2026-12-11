@@ -26,10 +26,9 @@ export const mockAdminOverview = {
 export const mockAdminStudents = [
   {
     id: 'std-001',
-    fullName: 'Alya Putri Ramadhani',
+    name: 'Alya Putri Ramadhani',
     email: 'alya.ramadhani@example.com',
-    schoolName: 'SMAN 1 Serang',
-    grade: 12,
+    role: 'Siswa',
     status: ADMIN_ASSESSMENT_STATUS.COMPLETED,
     completedAt: '2026-12-08',
     talentScores: [38, 41, 35],
@@ -43,19 +42,19 @@ export const mockAdminStudents = [
     }),
     recommendations: [
       {
-        major: 'Sistem Informasi',
+        title: 'Sistem Informasi',
         match: 95,
         reason:
           'Skor Investigative yang tinggi mendukung analisis kebutuhan sistem. Minat Artistic melengkapi kemampuan itu saat merancang pengalaman pengguna.',
       },
       {
-        major: 'Informatika',
+        title: 'Informatika',
         match: 92,
         reason:
           'Ketertarikan pada pemecahan masalah dan eksperimen selaras dengan pemrograman serta pengembangan perangkat lunak.',
       },
       {
-        major: 'Desain Komunikasi Visual',
+        title: 'Desain Komunikasi Visual',
         match: 87,
         reason:
           'Minat Artistic yang kuat mendukung eksplorasi visual. Kemampuan analitis dapat membantu siswa menguji efektivitas rancangan.',
@@ -64,10 +63,9 @@ export const mockAdminStudents = [
   },
   {
     id: 'std-002',
-    fullName: 'Fajar Rizky Pratama',
+    name: 'Fajar Rizky Pratama',
     email: 'fajar.pratama@example.com',
-    schoolName: 'SMKN 1 Cilegon',
-    grade: 12,
+    role: 'Siswa',
     status: ADMIN_ASSESSMENT_STATUS.COMPLETED,
     completedAt: '2026-12-07',
     talentScores: [40, 39, 38],
@@ -81,19 +79,19 @@ export const mockAdminStudents = [
     }),
     recommendations: [
       {
-        major: 'Teknik Mesin',
+        title: 'Teknik Mesin',
         match: 96,
         reason:
           'Skor Realistic dan Investigative mendukung minat pada perancangan, pengujian, dan perbaikan sistem mekanik.',
       },
       {
-        major: 'Teknik Elektro',
+        title: 'Teknik Elektro',
         match: 92,
         reason:
           'Minat terhadap aktivitas praktik dan analisis cocok untuk eksperimen rangkaian serta pengukuran di laboratorium.',
       },
       {
-        major: 'Teknik Industri',
+        title: 'Teknik Industri',
         match: 88,
         reason:
           'Kombinasi minat teknis dan ketelitian mendukung pemetaan alur kerja serta perbaikan proses produksi.',
@@ -102,19 +100,17 @@ export const mockAdminStudents = [
   },
   {
     id: 'std-003',
-    fullName: 'Salsabila Nur Aini',
+    name: 'Salsabila Nur Aini',
     email: 'salsabila.aini@example.com',
-    schoolName: 'SMAN 2 Kota Tangerang Selatan',
-    grade: 11,
+    role: 'Siswa',
     status: ADMIN_ASSESSMENT_STATUS.IN_PROGRESS,
     talentScores: [36, 39, 35],
   },
   {
     id: 'std-004',
-    fullName: 'Dimas Aditya Nugraha',
+    name: 'Dimas Aditya Nugraha',
     email: 'dimas.nugraha@example.com',
-    schoolName: 'SMAN 1 Rangkasbitung',
-    grade: 12,
+    role: 'Siswa',
     status: ADMIN_ASSESSMENT_STATUS.COMPLETED,
     completedAt: '2026-12-05',
     talentScores: [37, 40, 41],
@@ -128,19 +124,19 @@ export const mockAdminStudents = [
     }),
     recommendations: [
       {
-        major: 'Psikologi',
+        title: 'Psikologi',
         match: 94,
         reason:
           'Minat Social yang dominan mendukung ketertarikan pada perilaku manusia dan pendampingan. Minat Artistic membantu dalam komunikasi dan penyusunan materi edukasi.',
       },
       {
-        major: 'Bimbingan dan Konseling',
+        title: 'Bimbingan dan Konseling',
         match: 91,
         reason:
           'Ketertarikan pada aktivitas yang melibatkan orang lain cocok untuk praktik konseling dan pendampingan siswa.',
       },
       {
-        major: 'Ilmu Komunikasi',
+        title: 'Ilmu Komunikasi',
         match: 88,
         reason:
           'Gabungan minat Social dan Artistic mendukung riset audiens serta penyampaian pesan yang kreatif.',
@@ -149,18 +145,16 @@ export const mockAdminStudents = [
   },
   {
     id: 'std-005',
-    fullName: 'Naufal Akbar Maulana',
+    name: 'Naufal Akbar Maulana',
     email: 'naufal.maulana@example.com',
-    schoolName: 'SMAN 3 Kota Tangerang',
-    grade: 11,
+    role: 'Siswa',
     status: ADMIN_ASSESSMENT_STATUS.NOT_STARTED,
   },
   {
     id: 'std-006',
-    fullName: 'Keisha Anindya Putri',
+    name: 'Keisha Anindya Putri',
     email: 'keisha.putri@example.com',
-    schoolName: 'SMAN 1 Pandeglang',
-    grade: 12,
+    role: 'Siswa',
     status: ADMIN_ASSESSMENT_STATUS.COMPLETED,
     completedAt: '2026-12-03',
     talentScores: [39, 37, 42],
@@ -174,19 +168,19 @@ export const mockAdminStudents = [
     }),
     recommendations: [
       {
-        major: 'Manajemen',
+        title: 'Manajemen',
         match: 96,
         reason:
           'Skor Enterprising dan Conventional mendukung minat pada kepemimpinan tim, pengambilan keputusan, dan perencanaan operasional.',
       },
       {
-        major: 'Administrasi Bisnis',
+        title: 'Administrasi Bisnis',
         match: 92,
         reason:
           'Minat terhadap koordinasi dan pekerjaan terstruktur cocok untuk pengelolaan proses bisnis serta proyek.',
       },
       {
-        major: 'Akuntansi',
+        title: 'Akuntansi',
         match: 88,
         reason:
           'Skor Conventional yang tinggi selaras dengan pengolahan data keuangan dan aktivitas pencatatan yang membutuhkan ketelitian.',
@@ -195,19 +189,17 @@ export const mockAdminStudents = [
   },
   {
     id: 'std-007',
-    fullName: 'Rafi Muhammad Hidayat',
+    name: 'Rafi Muhammad Hidayat',
     email: 'rafi.hidayat@example.com',
-    schoolName: 'SMKN 2 Kabupaten Tangerang',
-    grade: 12,
+    role: 'Siswa',
     status: ADMIN_ASSESSMENT_STATUS.IN_PROGRESS,
     talentScores: [35, 37, 38],
   },
   {
     id: 'std-008',
-    fullName: 'Zahra Aulia Rahman',
+    name: 'Zahra Aulia Rahman',
     email: 'zahra.rahman@example.com',
-    schoolName: 'MAN 1 Serang',
-    grade: 11,
+    role: 'Siswa',
     status: ADMIN_ASSESSMENT_STATUS.NOT_STARTED,
   },
 ];

@@ -75,8 +75,8 @@ export function formatStudentSummary(student) {
   const riasec = getRiasecRecap(student.riasecScores);
 
   return [
-    `Ringkasan Hasil Asesmen Sanedu — ${student.fullName}`,
-    `${student.schoolName} • Kelas ${student.grade}`,
+    `Ringkasan Hasil Asesmen Sanedu — ${student.name}`,
+    student.email,
     `Selesai pada ${formatAdminDate(student.completedAt)}`,
     '',
     'Tahap 1 — Skor Tes Bakat',
@@ -96,8 +96,8 @@ export function formatStudentSummary(student) {
     '',
     'Rekomendasi Jurusan AI',
     ...student.recommendations.map(
-      ({ major, match, reason }, index) =>
-        `${index + 1}. ${major} (${match}% cocok) — ${reason}`
+      ({ title, match, reason }, index) =>
+        `${index + 1}. ${title} (${match}% cocok) — ${reason}`
     ),
   ].join('\n');
 }

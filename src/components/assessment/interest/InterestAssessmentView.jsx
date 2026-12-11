@@ -9,6 +9,7 @@ import {
   buildInterestPages,
 } from '@/data/interestQuestions';
 import { cn } from '@/lib/utils';
+import AnalysisLoadingScreen from '../AnalysisLoadingScreen';
 import InterestAssessmentHeader from './InterestAssessmentHeader';
 import InterestCompletionCard from './InterestCompletionCard';
 import { ExitInterestModal, IncompleteInterestModal } from './InterestModals';
@@ -169,6 +170,7 @@ export default function InterestAssessmentView({ questions }) {
   const [isNavigatorOpen, setIsNavigatorOpen] = useState(false);
   const [isExitModalOpen, setIsExitModalOpen] = useState(false);
   const [isIncompleteModalOpen, setIsIncompleteModalOpen] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [saveStatus, setSaveStatus] = useState('saved');
   const saveTimerRef = useRef(null);
 
@@ -423,9 +425,13 @@ export default function InterestAssessmentView({ questions }) {
     setIsExitModalOpen(true);
   };
 
-  const handleSaveAndContinueStage3 = () => {
-    router.push('/siswa/tes/evaluasi');
+  const handleFinishAndAnalyze = () => {
+    setIsAnalyzing(true);
   };
+
+  if (isAnalyzing) {
+    return <AnalysisLoadingScreen />;
+  }
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-clip bg-[#FAFAFC]">
@@ -461,7 +467,7 @@ export default function InterestAssessmentView({ questions }) {
               answeredCount={answeredCount}
               totalQuestions={totalQuestions}
               partStats={partStats}
-              onSaveAndContinueStage3={handleSaveAndContinueStage3}
+              onFinishAndAnalyze={handleFinishAndAnalyze}
               onReviewAnswers={() => {
                 updateProgressStore(
                   (prev) => ({

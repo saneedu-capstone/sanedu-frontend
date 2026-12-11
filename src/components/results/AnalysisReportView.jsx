@@ -12,7 +12,6 @@ import RiasecExplorer from './RiasecExplorer';
 const ASSESSMENT_DRAFT_KEYS = [
   'sanedu_talent_assessment_v1',
   'sanedu_interest_assessment_v1',
-  'sanedu_evaluation_assessment_v1',
 ];
 
 const FOOTER_INFO_DIALOGS = {

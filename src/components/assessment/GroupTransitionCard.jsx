@@ -53,7 +53,7 @@ export default function GroupTransitionCard({
         id="group-transition-title"
         className="mt-4 text-2xl font-bold tracking-tight text-[#0A1931]"
       >
-        Kelompok {completedGroup} Selesai! 🎉
+        Kelompok {completedGroup} Selesai!
       </h1>
 
       <p className="mx-auto mt-2.5 max-w-md text-sm leading-relaxed text-[#64748B] sm:text-[15px]">

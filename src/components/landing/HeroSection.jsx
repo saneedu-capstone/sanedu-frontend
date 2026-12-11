@@ -8,6 +8,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
+import { DEFAULT_STUDENT_PROFILE } from '@/lib/studentProfile';
 import { cn } from '@/lib/utils';
 import RiasecRadarCard from './RiasecRadarCard';
 
@@ -52,14 +53,9 @@ function StickyStudentCard() {
         <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#0055CC] text-xs font-bold text-white shadow-xs">
           BS
         </span>
-        <div>
-          <p className="text-xs leading-tight font-bold text-[#0A1931]">
-            Budi S.
-          </p>
-          <p className="mt-0.5 text-[10px] leading-tight text-[#64748B]">
-            SMAN 1 Serang
-          </p>
-        </div>
+        <p className="text-xs leading-tight font-bold text-[#0A1931]">
+          {DEFAULT_STUDENT_PROFILE.name}
+        </p>
       </div>
     </div>
   );
@@ -186,9 +182,9 @@ export default function HeroSection() {
 
           {/* Concise Centered Subheadline (max 2 lines on desktop) */}
           <p className="mt-3.5 max-w-md text-[13.5px] leading-relaxed text-[#64748B] sm:mt-4 sm:max-w-[580px] sm:text-[15px] lg:max-w-[590px] xl:max-w-[680px] 2xl:max-w-[730px] 2xl:text-base">
-            Tes minat dan bakat interaktif untuk siswa SMA/SMK. Dapatkan grafik
-            potensi, profil kepribadian, hingga rekomendasi jurusan kuliah dalam
-            hitungan detik berkat teknologi AI.
+            Selesaikan 2 tahap tes minat dan bakat interaktif (Tes Bakat &amp;
+            Tes Minat) untuk siswa SMA/SMK. Dapatkan grafik potensi, profil
+            kepribadian, hingga rekomendasi jurusan kuliah dalam hitungan detik.
           </p>
 
           {/* Single Centered Primary CTA */}

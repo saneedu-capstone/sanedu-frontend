@@ -192,9 +192,9 @@ function Recommendations({ recommendations }) {
         subtitle="Dihasilkan oleh AI Sanedu"
       />
       <ol className="space-y-2.5">
-        {recommendations.map(({ major, match, reason }, index) => (
+        {recommendations.map(({ title, match, reason }, index) => (
           <li
-            key={major}
+            key={title}
             className="flex items-start gap-3 rounded-xl border border-slate-200/80 p-3.5"
           >
             <span
@@ -209,7 +209,7 @@ function Recommendations({ recommendations }) {
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <h4 className="text-sm font-bold">{major}</h4>
+                <h4 className="text-sm font-bold">{title}</h4>
                 <span className="rounded-full bg-[#EBF3FF] px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-[#0055CC]">
                   {match}% Cocok
                 </span>
@@ -289,11 +289,8 @@ export default function AdminStudentDrawer({ student, open, onClose }) {
                 id="admin-student-detail-title"
                 className="text-xl font-extrabold tracking-tight sm:text-2xl"
               >
-                {student.fullName}
+                {student.name}
               </h2>
-              <p className="mt-1 text-sm text-[#64748B]">
-                {student.schoolName} • Kelas {student.grade}
-              </p>
               <p className="mt-1.5 flex items-center gap-1.5 text-xs text-[#64748B]">
                 <Mail aria-hidden="true" className="size-3.5 shrink-0" />
                 <span className="break-all">{student.email}</span>

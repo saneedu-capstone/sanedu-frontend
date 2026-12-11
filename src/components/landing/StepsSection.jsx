@@ -27,12 +27,12 @@ export default function StepsSection() {
           </h2>
 
           <p className="mt-3 text-sm leading-relaxed text-[#64748B] sm:text-base">
-            Didesain santai, bertahap, dan bebas stres khusus untuk pelajar
-            SMA/SMK.
+            Cukup 2 tahap tes (Tes Bakat dan Tes Minat) yang dirancang santai,
+            bertahap, dan bebas stres khusus untuk pelajar SMA/SMK.
           </p>
         </div>
 
-        {/* 3 Step cards (2 Test Stages + Instant AI Analysis) */}
+        {/* 2 Test Stages + Instant Analysis Result */}
         <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
           {/* Tahap 01: Tes Bakat */}
           <Card className="flex h-full flex-col justify-between gap-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm ring-0 transition-all duration-300 hover:border-[#0055CC]/30 hover:shadow-md md:p-7">
@@ -93,7 +93,7 @@ export default function StepsSection() {
             <InterestTogglePreview />
           </Card>
 
-          {/* Langkah Akhir: Hasil & Rekomendasi AI */}
+          {/* Langkah Akhir: Hasil Analisis & Rekomendasi */}
           <Card className="flex h-full flex-col justify-between gap-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm ring-0 transition-all duration-300 hover:border-[#0055CC]/30 hover:shadow-md md:p-7">
             <div>
               <div className="flex items-center justify-between gap-2">
@@ -111,12 +111,12 @@ export default function StepsSection() {
               </div>
 
               <h3 className="mt-5 text-xl font-bold text-[#0A1931]">
-                Hasil &amp; Rekomendasi AI
+                Hasil Analisis &amp; Rekomendasi Jurusan
               </h3>
               <p className="mt-2.5 text-sm leading-relaxed text-[#64748B]">
-                Begitu Tahap 2 selesai, model AI Sanedu langsung mengolah skor
-                bakat dan minat RIASEC-mu untuk merekomendasikan jurusan kuliah
-                yang paling sesuai.
+                Begitu Tahap 2 selesai, sistem langsung mengolah skor bakat dan
+                minat RIASEC-mu untuk merekomendasikan jurusan kuliah yang
+                paling sesuai.
               </p>
             </div>
 
@@ -125,7 +125,7 @@ export default function StepsSection() {
                 <Sparkles className="size-5" aria-hidden="true" />
               </div>
               <p className="mt-2.5 text-xs font-bold text-[#0A1931]">
-                AI Engine Mengolah Peta Potensi
+                Memproses Peta Bakat &amp; Minat
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
                 Kompilasi Skor Bakat + Minat RIASEC &bull; Rekomendasi Jurusan

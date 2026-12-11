@@ -58,7 +58,7 @@ export function InterestTogglePreview() {
   return (
     <div className="mt-auto rounded-2xl border border-slate-200/70 bg-[#FAFAFC] p-4">
       <p className="text-center text-xs leading-relaxed font-medium text-[#0A1931]/85">
-        &ldquo;Merancang konsep aplikasi atau game 💻&rdquo;
+        &ldquo;Merancang konsep aplikasi atau game&rdquo;
       </p>
 
       <div

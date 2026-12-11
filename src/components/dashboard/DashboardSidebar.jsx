@@ -21,7 +21,7 @@ const QUICK_TIPS = [
   },
 ];
 
-export default function DashboardSidebar({ studentProfile }) {
+export default function DashboardSidebar() {
   return (
     <aside
       aria-label="Status asesmen dan panduan singkat"
@@ -30,26 +30,13 @@ export default function DashboardSidebar({ studentProfile }) {
       <div className="space-y-5 lg:sticky lg:top-24">
         {/* 1. Kartu Status & Fasilitas Tes */}
         <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className={
-                  studentProfile.isActive
-                    ? 'size-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-50'
-                    : 'size-2.5 rounded-full bg-slate-300 ring-4 ring-slate-100'
-                }
-              />
-              <span className="text-sm font-bold text-[#0A1931]">
-                {studentProfile.statusLabel ||
-                  (studentProfile.isActive
-                    ? 'Pendaftaran Aktif'
-                    : 'Pendaftaran Nonaktif')}
-              </span>
-            </div>
-
-            <span className="inline-flex items-center rounded-full bg-[#EBF3FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#0055CC]">
-              {studentProfile.school}
+          <div className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="size-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-50"
+            />
+            <span className="text-sm font-bold text-[#0A1931]">
+              Pendaftaran Aktif
             </span>
           </div>
 
@@ -74,10 +61,10 @@ export default function DashboardSidebar({ studentProfile }) {
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-bold text-[#0A1931]">
-                  Hasil AI Instan
+                  Hasil Analisis Instan
                 </p>
                 <p className="mt-0.5 text-xs text-[#64748B]">
-                  Analisis langsung keluar setelah Tahap 3.
+                  Analisis langsung keluar setelah Tahap 2.
                 </p>
               </div>
             </div>

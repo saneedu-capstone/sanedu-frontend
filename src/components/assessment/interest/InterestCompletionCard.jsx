@@ -13,7 +13,7 @@ export default function InterestCompletionCard({
   answeredCount,
   totalQuestions,
   partStats,
-  onSaveAndContinueStage3,
+  onFinishAndAnalyze,
   onReviewAnswers,
 }) {
   return (
@@ -45,12 +45,13 @@ export default function InterestCompletionCard({
         id="interest-completion-title"
         className="mt-4 text-2xl font-bold tracking-tight text-[#0A1931] sm:text-[26px]"
       >
-        Tes Minat Selesai! 🎉
+        Tahap 2 Selesai!
       </h1>
 
       <p className="mx-auto mt-2.5 max-w-md text-sm leading-relaxed text-[#64748B] sm:text-[15px]">
         Seluruh responmu di Bagian Aktivitas, Kemampuan, dan Profesi sudah aman
-        tersimpan dan siap dipetakan ke profil RIASEC pada Tahap 3.
+        tersimpan dan siap diproses menjadi Hasil Analisis &amp; Rekomendasi
+        Jurusan.
       </p>
 
       {/* Ringkasan 3 Bagian */}
@@ -84,10 +85,10 @@ export default function InterestCompletionCard({
       <div className="mt-6 flex flex-col gap-2.5 sm:flex-row-reverse sm:justify-center">
         <button
           type="button"
-          onClick={onSaveAndContinueStage3}
+          onClick={onFinishAndAnalyze}
           className="group inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0055CC] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#003F99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC]"
         >
-          <span>Simpan &amp; Lanjut ke Tahap 3</span>
+          <span>Selesai &amp; Lihat Hasil</span>
           <ArrowRight
             className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
             aria-hidden="true"

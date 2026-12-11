@@ -1,8 +1,17 @@
-import { ArrowRight, Clock, History, Sparkles } from 'lucide-react';
+import Link from 'next/link';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  History,
+  Sparkles,
+} from 'lucide-react';
+import { getFirstName } from '@/lib/studentProfile';
 
 export default function AssessmentHistoryView({
   studentProfile,
   activeStep,
+  allCompleted = false,
   onGoToBeranda,
   onStartStep,
 }) {
@@ -10,25 +19,31 @@ export default function AssessmentHistoryView({
     <section aria-labelledby="history-heading" className="mx-auto max-w-3xl">
       <div className="rounded-2xl border border-slate-200/80 bg-white p-6 text-center shadow-2xs sm:p-10">
         <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-[#EBF3FF] text-[#0055CC]">
-          <History className="size-6" />
+          {allCompleted ? (
+            <CheckCircle2 className="size-6" />
+          ) : (
+            <History className="size-6" />
+          )}
         </div>
 
         <span className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-[#0055CC]/15 bg-[#EBF3FF] px-3 py-1 text-xs font-semibold text-[#0055CC]">
           <Sparkles className="size-3.5" />
-          Riwayat Hasil Asesmen AI
+          Riwayat Hasil Asesmen
         </span>
 
         <h1
           id="history-heading"
           className="mt-3 text-2xl font-bold tracking-tight text-[#0A1931]"
         >
-          Belum Ada Laporan Hasil Selesai
+          {allCompleted
+            ? 'Hasil Analisis & Rekomendasi Jurusan Siap'
+            : 'Belum Ada Laporan Hasil Selesai'}
         </h1>
 
         <p className="mx-auto mt-2.5 max-w-xl text-sm leading-relaxed text-[#64748B]">
-          Halo, {studentProfile.name}. Laporan digital interaktif rekomendasi
-          jurusanmu akan otomatis muncul di halaman ini begitu kamu
-          menyelesaikan seluruh rangkaian Tahap 1 hingga Tahap 3.
+          {allCompleted
+            ? `Halo, ${getFirstName(studentProfile.name)}. Kedua tahapan asesmenmu sudah selesai dan laporan rekomendasi jurusanmu siap dibuka.`
+            : `Halo, ${getFirstName(studentProfile.name)}. Laporan digital interaktif rekomendasi jurusanmu akan otomatis muncul di halaman ini begitu kamu menyelesaikan seluruh rangkaian Tahap 1 dan Tahap 2.`}
         </p>
 
         <div className="mx-auto mt-6 flex max-w-md items-center justify-center gap-2 rounded-xl border border-slate-200/70 bg-[#FAFAFC] px-4 py-3 text-xs text-[#64748B]">
@@ -36,21 +51,35 @@ export default function AssessmentHistoryView({
           <span>
             Status saat ini:{' '}
             <strong className="text-[#0A1931]">
-              {activeStep ? activeStep.title : 'Siap Dikerjakan'}
+              {allCompleted
+                ? 'Siap Melihat Hasil Analisis'
+                : activeStep
+                  ? activeStep.title
+                  : 'Siap Dikerjakan'}
             </strong>
           </span>
         </div>
 
         <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          {activeStep && (
-            <button
-              type="button"
-              onClick={() => onStartStep(activeStep)}
-              className="group inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0055CC] px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#003F99] sm:w-auto"
+          {allCompleted ? (
+            <Link
+              href="/hasil"
+              className="group inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0055CC] px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#003F99] sm:w-auto"
             >
-              <span>{activeStep.ctaLabel}</span>
+              <span>Lihat Hasil Analisis</span>
               <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-            </button>
+            </Link>
+          ) : (
+            activeStep && (
+              <button
+                type="button"
+                onClick={() => onStartStep(activeStep)}
+                className="group inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0055CC] px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#003F99] sm:w-auto"
+              >
+                <span>{activeStep.ctaLabel}</span>
+                <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+              </button>
+            )
           )}
 
           <button

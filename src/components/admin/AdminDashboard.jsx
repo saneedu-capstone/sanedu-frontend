@@ -21,7 +21,7 @@ export default function AdminDashboard({ students, overview, today }) {
   const filteredStudents = students.filter((student) => {
     const matchesStatus =
       statusFilter === 'all' || student.status === statusFilter;
-    const matchesSearch = [student.fullName, student.schoolName].some((value) =>
+    const matchesSearch = [student.name, student.email].some((value) =>
       value.toLowerCase().includes(query)
     );
     return matchesStatus && matchesSearch;
