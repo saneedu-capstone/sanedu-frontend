@@ -1,5 +1,4 @@
-import InterestAssessmentView from '@/components/assessment/interest/InterestAssessmentView';
-import { mockInterestQuestions } from '@/data/interestQuestions';
+import StudentAssessment from '@/components/assessment/StudentAssessment';
 
 export const metadata = {
   title: 'Tahap 2: Tes Minat (RIASEC) — Sanedu',
@@ -8,6 +7,5 @@ export const metadata = {
 };
 
 export default function InterestAssessmentPage() {
-  // TODO: Ambil daftar pernyataan Tes Minat (210 soal RIASEC) dari API backend setelah integrasi siap.
-  return <InterestAssessmentView questions={mockInterestQuestions} />;
+  return <StudentAssessment stage="minat" />;
 }

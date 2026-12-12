@@ -46,12 +46,12 @@ export default function ReportHeader({
           </nav>
 
           <p className="flex flex-wrap items-center gap-2">
-            <span>Diselesaikan {reportMeta.completedAt}</span>
+            <span>Dirilis {reportMeta.releasedAt}</span>
             <span className="text-slate-300" aria-hidden="true">
               •
             </span>
             <span className="font-mono font-medium text-[#0A1931]">
-              ID: {reportMeta.id}
+              Kode peserta: {reportMeta.id}
             </span>
           </p>
         </div>
@@ -61,7 +61,7 @@ export default function ReportHeader({
           {/* Kiri: Identitas Siswa, Tipografi Besar & Ringkasan */}
           <div className="lg:col-span-8">
             <p className="text-xs font-semibold tracking-wider text-[#0055CC] uppercase">
-              HASIL ANALISIS AI • {studentProfile.name}
+              HASIL ASESMEN • {studentProfile.name}
             </p>
 
             <div className="mt-2.5 flex flex-wrap items-center gap-3">
@@ -71,12 +71,14 @@ export default function ReportHeader({
               >
                 {hollandSummary.title}
               </h1>
+              {hollandSummary.code && (
               <span
                 aria-label={`Kode dominan ${hollandSummary.code}`}
                 className="inline-flex items-center rounded-xl bg-[#EBF3FF] px-3 py-1 font-mono text-xl font-bold text-[#0055CC] md:text-2xl"
               >
                 {hollandSummary.code}
               </span>
+              )}
             </div>
 
             <p className="mt-2.5 max-w-2xl text-base leading-relaxed text-[#64748B] md:text-lg">
@@ -86,7 +88,7 @@ export default function ReportHeader({
 
           {/* Kanan: 3 Atribut Kekuatan Utama */}
           <div className="lg:col-span-4">
-            <ul aria-label="Tiga kekuatan utama siswa" className="space-y-2.5">
+            <ul aria-label="Kekuatan utama siswa" className="space-y-2.5">
               {hollandSummary.keyStrengths.map((strength) => {
                 const Icon = STRENGTH_ICONS[strength.iconKey] || Layers;
                 return (

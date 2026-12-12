@@ -150,7 +150,7 @@ function InterestNavigatorContent({
                 key={question.id}
                 type="button"
                 onClick={() => onSelectQuestion(question.id, targetPageIndex)}
-                aria-label={`No. ${question.id}, ${choiceLabel}${isOnCurrentPage ? ', pada halaman aktif' : ''}`}
+                aria-label={`No. ${question.number}, ${choiceLabel}${isOnCurrentPage ? ', pada halaman aktif' : ''}`}
                 className={cn(
                   'flex h-11 cursor-pointer flex-col items-center justify-center rounded-xl border text-xs font-bold tabular-nums transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC]',
                   isAnswered
@@ -159,7 +159,7 @@ function InterestNavigatorContent({
                   isOnCurrentPage && 'ring-2 ring-[#0070F3] ring-offset-2'
                 )}
               >
-                <span>{question.id}</span>
+                <span>{question.number}</span>
                 {isAnswered && (
                   <span className="text-[9px] leading-none font-medium text-blue-100">
                     {choice}

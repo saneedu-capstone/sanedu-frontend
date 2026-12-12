@@ -129,3 +129,59 @@
     @apply font-sans;
   }
 }
+
+@keyframes sanedu-progress-slide {
+  0% {
+    transform: translateX(-110%);
+  }
+  50% {
+    transform: translateX(70%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+@keyframes sanedu-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sanedu-soft-ping {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.45;
+  }
+  70% {
+    transform: scale(1.24);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.24);
+    opacity: 0;
+  }
+}
+
+.sanedu-progress-bar {
+  animation: sanedu-progress-slide 1.55s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.sanedu-orbit-ring {
+  animation: sanedu-orbit-spin 2.8s linear infinite;
+}
+
+.sanedu-soft-ping {
+  animation: sanedu-soft-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sanedu-progress-bar,
+  .sanedu-orbit-ring,
+  .sanedu-soft-ping {
+    animation: none;
+  }
+}

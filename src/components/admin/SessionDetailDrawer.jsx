@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Award,
+  Calendar,
   CheckCircle2,
   ClipboardList,
   Compass,
@@ -24,7 +25,9 @@ import {
   buildFinalTextFromDraft,
   computeScorePercentage,
   formatDateTime,
+  formatShortDate,
 } from '@/lib/consultantFormatters';
+import { SessionDetailSkeleton } from '@/components/loading';
 import { cn } from '@/lib/utils';
 
 const MAX_FINAL_TEXT_LENGTH = 4000;
@@ -595,15 +598,36 @@ export default function SessionDetailDrawer({
                     : 'Belum Dirilis'}
                 </span>
               </div>
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#64748B]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Calendar aria-hidden="true" className="size-3.5" />
+                  Dibuat {formatShortDate(session.created_at)}
+                </span>
+                {session.top_categories?.length > 0 && (
+                  <div className="flex items-center gap-1.5">
+                    <span>Kategori Teratas:</span>
+                    {session.top_categories.map((cat) => (
+                      <span
+                        key={cat}
+                        className="rounded-md bg-[#EBF3FF] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#0055CC]"
+                      >
+                        {cat}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
-            <div>
-              <h2
-                id="session-drawer-title"
-                className="text-lg font-bold text-[#0A1931]"
-              >
-                Memuat Detail Sesi...
-              </h2>
+            <div className="flex animate-pulse items-center gap-3">
+              <div className="size-11 shrink-0 rounded-full bg-[#EBF3FF]/70" />
+              <div className="space-y-2">
+                <h2 id="session-drawer-title" className="sr-only">
+                  Memuat detail sesi asesmen
+                </h2>
+                <div className="h-5 w-44 rounded-lg bg-slate-100" />
+                <div className="h-3.5 w-32 rounded-lg bg-slate-100" />
+              </div>
             </div>
           )}
 
@@ -619,13 +643,7 @@ export default function SessionDetailDrawer({
 
         {/* Body */}
         {loading || !session ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-12 text-sm text-[#64748B]">
-            <Loader2
-              aria-hidden="true"
-              className="size-7 animate-spin text-[#0055CC]"
-            />
-            <p className="font-medium">Mengambil detail sesi asesmen...</p>
-          </div>
+          <SessionDetailSkeleton />
         ) : (
           <div className="flex-1 space-y-6 p-5 sm:p-6">
             {/* Notice saat sesi masih berjalan */}

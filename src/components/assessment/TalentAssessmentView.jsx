@@ -1,14 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, LayoutGrid } from 'lucide-react';
 import {
   PAGES_PER_GROUP,
   QUESTIONS_PER_PAGE,
   TOTAL_TALENT_GROUPS,
-  TOTAL_TALENT_PAGES,
-  TOTAL_TALENT_QUESTIONS,
   getGroupNumberForPage,
   getPageIndexForQuestionNumber,
   getPageNumberWithinGroup,
@@ -24,145 +22,24 @@ import QuestionCard from './QuestionCard';
 import QuestionNavigatorModal from './QuestionNavigatorModal';
 import StageCompletionCard from './StageCompletionCard';
 import TalentAssessmentHeader from './TalentAssessmentHeader';
+import useAssessmentSave from './useAssessmentSave';
 
-const STORAGE_KEY = 'sanedu_talent_assessment_v1';
-
-const INITIAL_PROGRESS_STATE = {
-  answers: {},
-  currentPage: 0,
-  transitionGroup: null,
-  isCompleted: false,
-};
-
-let cachedRawStorage = null;
-let cachedSnapshot = INITIAL_PROGRESS_STATE;
-let isStorageBlocked = false;
-const storeListeners = new Set();
-
-function sanitizeProgressState(parsed) {
-  if (!parsed || typeof parsed !== 'object') {
-    return INITIAL_PROGRESS_STATE;
-  }
-
-  const rawAnswers =
-    parsed.answers && typeof parsed.answers === 'object' ? parsed.answers : {};
-  const cleanAnswers = {};
-
-  for (const [key, val] of Object.entries(rawAnswers)) {
-    const qNum = Number(key);
-    if (
-      Number.isInteger(qNum) &&
-      qNum >= 1 &&
-      qNum <= TOTAL_TALENT_QUESTIONS &&
-      [1, 2, 3, 4, 5].includes(val)
-    ) {
-      cleanAnswers[qNum] = val;
-    }
-  }
-
-  const rawPage = Number(parsed.currentPage);
-  const cleanPage =
-    Number.isInteger(rawPage) && rawPage >= 0 && rawPage < TOTAL_TALENT_PAGES
-      ? rawPage
-      : 0;
-
-  const cleanTransition =
-    parsed.transitionGroup === 1 || parsed.transitionGroup === 2
-      ? parsed.transitionGroup
-      : null;
-
-  const cleanCompleted =
-    Boolean(parsed.isCompleted) &&
-    Object.keys(cleanAnswers).length === TOTAL_TALENT_QUESTIONS;
-
-  return {
-    answers: cleanAnswers,
-    currentPage: cleanPage,
-    transitionGroup: cleanTransition,
-    isCompleted: cleanCompleted,
-  };
-}
-
-function getProgressSnapshot() {
-  if (typeof window === 'undefined' || isStorageBlocked) {
-    return cachedSnapshot;
-  }
-
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      if (cachedRawStorage !== null) {
-        cachedRawStorage = null;
-        cachedSnapshot = INITIAL_PROGRESS_STATE;
-      }
-      return cachedSnapshot;
-    }
-    if (raw !== cachedRawStorage) {
-      cachedRawStorage = raw;
-      cachedSnapshot = sanitizeProgressState(JSON.parse(raw));
-    }
-    return cachedSnapshot;
-  } catch {
-    isStorageBlocked = true;
-    return cachedSnapshot;
-  }
-}
-
-function getServerProgressSnapshot() {
-  return INITIAL_PROGRESS_STATE;
-}
-
-function subscribeProgressStore(listener) {
-  storeListeners.add(listener);
-
-  const handleStorage = (event) => {
-    if (event.key === STORAGE_KEY) {
-      listener();
-    }
-  };
-
-  if (typeof window !== 'undefined') {
-    window.addEventListener('storage', handleStorage);
-  }
-
-  return () => {
-    storeListeners.delete(listener);
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('storage', handleStorage);
-    }
-  };
-}
-
-function updateProgressStore(updater) {
-  const prevState = getProgressSnapshot();
-  const nextState = sanitizeProgressState(updater(prevState));
-
-  cachedSnapshot = nextState;
-  try {
-    const serialized = JSON.stringify(nextState);
-    window.localStorage.setItem(STORAGE_KEY, serialized);
-    cachedRawStorage = serialized;
-  } catch {
-    // Abaikan jika storage browser diblokir; state tetap tersimpan di memori sesi ini.
-    isStorageBlocked = true;
-  }
-
-  storeListeners.forEach((listener) => listener());
-}
-
-export default function TalentAssessmentView({ questions }) {
+export default function TalentAssessmentView({ questions, initialAnswers, sessionId }) {
   const router = useRouter();
-  const progress = useSyncExternalStore(
-    subscribeProgressStore,
-    getProgressSnapshot,
-    getServerProgressSnapshot
-  );
+  const [progress, setProgress] = useState(() => {
+    const missing = questions.find((question) => !Object.hasOwn(initialAnswers, question.number));
+    return {
+      answers: initialAnswers,
+      currentPage: missing ? getPageIndexForQuestionNumber(missing.number) : 0,
+      transitionGroup: null,
+      isCompleted: !missing,
+    };
+  });
+  const { queueAnswer, flush, saveStatus, saveError } = useAssessmentSave(sessionId);
 
   const [isNavigatorOpen, setIsNavigatorOpen] = useState(false);
   const [isExitModalOpen, setIsExitModalOpen] = useState(false);
   const [isIncompleteModalOpen, setIsIncompleteModalOpen] = useState(false);
-  const [saveStatus, setSaveStatus] = useState('saved');
-  const saveTimerRef = useRef(null);
 
   const { answers, currentPage, transitionGroup, isCompleted } = progress;
 
@@ -210,42 +87,24 @@ export default function TalentAssessmentView({ questions }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  useEffect(() => {
-    return () => {
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
-      }
-    };
-  }, []);
-
-  const triggerSaveFeedback = () => {
-    setSaveStatus('saving');
-    if (saveTimerRef.current) {
-      clearTimeout(saveTimerRef.current);
-    }
-    saveTimerRef.current = setTimeout(() => {
-      setSaveStatus('saved');
-    }, 380);
-  };
-
   const scrollToTopSmooth = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSelectAnswer = (questionNumber, value) => {
-    updateProgressStore((prev) => ({
+    setProgress((prev) => ({
       ...prev,
       answers: {
         ...prev.answers,
         [questionNumber]: value,
       },
     }));
-    triggerSaveFeedback();
+    queueAnswer(questions[questionNumber - 1].id, value);
   };
 
   const handlePreviousPage = () => {
     if (isFirstPage) return;
-    updateProgressStore((prev) => ({
+    setProgress((prev) => ({
       ...prev,
       currentPage: Math.max(0, prev.currentPage - 1),
       transitionGroup: null,
@@ -253,26 +112,25 @@ export default function TalentAssessmentView({ questions }) {
     scrollToTopSmooth();
   };
 
-  const handleNextOrSubmit = () => {
+  const handleNextOrSubmit = async () => {
     if (isLastPage) {
       if (unansweredNumbers.length > 0) {
         setIsIncompleteModalOpen(true);
         return;
       }
 
-      // TODO: Kirim payload jawaban Tahap 1 ke endpoint backend (misal POST /api/assessments/talent/submit)
-      updateProgressStore((prev) => ({
+      if (!(await flush())) return;
+      setProgress((prev) => ({
         ...prev,
         isCompleted: true,
         transitionGroup: null,
       }));
-      triggerSaveFeedback();
       scrollToTopSmooth();
       return;
     }
 
     if (isEndOfGroup1Or2) {
-      updateProgressStore((prev) => ({
+      setProgress((prev) => ({
         ...prev,
         transitionGroup: currentGroup,
       }));
@@ -280,7 +138,7 @@ export default function TalentAssessmentView({ questions }) {
       return;
     }
 
-    updateProgressStore((prev) => ({
+    setProgress((prev) => ({
       ...prev,
       currentPage: Math.min(totalPages - 1, prev.currentPage + 1),
       transitionGroup: null,
@@ -291,7 +149,7 @@ export default function TalentAssessmentView({ questions }) {
   const handleContinueFromTransition = () => {
     if (!transitionGroup) return;
     const nextGroupStartPage = transitionGroup * PAGES_PER_GROUP;
-    updateProgressStore((prev) => ({
+    setProgress((prev) => ({
       ...prev,
       currentPage: nextGroupStartPage,
       transitionGroup: null,
@@ -302,7 +160,7 @@ export default function TalentAssessmentView({ questions }) {
   const handleBackFromTransition = () => {
     if (!transitionGroup) return;
     const lastPageOfGroup = transitionGroup * PAGES_PER_GROUP - 1;
-    updateProgressStore((prev) => ({
+    setProgress((prev) => ({
       ...prev,
       currentPage: lastPageOfGroup,
       transitionGroup: null,
@@ -315,7 +173,7 @@ export default function TalentAssessmentView({ questions }) {
     setIsNavigatorOpen(false);
     setIsIncompleteModalOpen(false);
 
-    updateProgressStore((prev) => ({
+    setProgress((prev) => ({
       ...prev,
       currentPage: targetPage,
       transitionGroup: null,
@@ -384,12 +242,18 @@ export default function TalentAssessmentView({ questions }) {
         )}
       >
         <div className="mx-auto w-full max-w-3xl px-4">
+          {saveError && (
+            <p role="alert" className="mb-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+              {saveError}{' '}
+              <button type="button" onClick={flush} className="font-semibold underline">Coba simpan lagi</button>
+            </p>
+          )}
           {isCompleted ? (
             <StageCompletionCard
               answeredCount={answeredCount}
               groupAnsweredCounts={groupAnsweredCounts}
               onReviewAnswers={() => {
-                updateProgressStore((prev) => ({
+                setProgress((prev) => ({
                   ...prev,
                   isCompleted: false,
                   currentPage: totalPages - 1,
@@ -505,9 +369,9 @@ export default function TalentAssessmentView({ questions }) {
         isOpen={isExitModalOpen}
         answeredCount={answeredCount}
         onCancel={() => setIsExitModalOpen(false)}
-        onConfirmExit={() => {
+        onConfirmExit={async () => {
           setIsExitModalOpen(false);
-          router.push('/siswa/dashboard');
+          if (await flush()) router.push('/siswa/dashboard');
         }}
       />
 

@@ -1,9 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, CheckCircle2, LogOut, ShieldCheck, X } from 'lucide-react';
-import { normalizeStudentProfile } from '@/lib/studentProfile';
+import { clearAuthToken } from '@/lib/axios';
+import { getQuestions, getStudentResult, openAssessment, TALENT_COUNT } from '@/lib/studentApi';
+import { StudentDashboardSkeleton } from '@/components/loading';
+import StudentData from './StudentData';
 import AssessmentHistoryView from './AssessmentHistoryView';
 import AssessmentRoadmap from './AssessmentRoadmap';
 import DashboardFooter from './DashboardFooter';
@@ -12,41 +15,24 @@ import DashboardNavbar from './DashboardNavbar';
 import DashboardSidebar from './DashboardSidebar';
 import ProfileAccountModal from './ProfileAccountModal';
 
-const TALENT_STORAGE_KEY = 'sanedu_talent_assessment_v1';
-const INTEREST_STORAGE_KEY = 'sanedu_interest_assessment_v1';
+async function loadDashboard(signal) {
+  const result = await getStudentResult(signal);
+  if (!result) return { stage1Done: false, stage2Done: false, submitted: false, released: false };
+  if (result.released) return { stage1Done: true, stage2Done: true, submitted: true, released: true };
 
-const SERVER_COMPLETION_SNAPSHOT = '0:0';
-
-function readStageCompletionSnapshot() {
-  if (typeof window === 'undefined') return SERVER_COMPLETION_SNAPSHOT;
-  try {
-    const stage1Raw = window.localStorage.getItem(TALENT_STORAGE_KEY);
-    const stage2Raw = window.localStorage.getItem(INTEREST_STORAGE_KEY);
-    const stage1Done = stage1Raw
-      ? Boolean(JSON.parse(stage1Raw)?.isCompleted)
-      : false;
-    const stage2Done = stage2Raw
-      ? Boolean(JSON.parse(stage2Raw)?.isCompleted)
-      : false;
-    return `${stage1Done ? 1 : 0}:${stage2Done ? 1 : 0}`;
-  } catch {
-    return SERVER_COMPLETION_SNAPSHOT;
+  const session = await openAssessment(signal);
+  if (session.status !== 'in_progress') {
+    return { stage1Done: true, stage2Done: true, submitted: true, released: false };
   }
-}
 
-function subscribeToCompletionStorage(callback) {
-  if (typeof window === 'undefined') return () => {};
-  const handleStorage = (event) => {
-    if (
-      !event.key ||
-      event.key === TALENT_STORAGE_KEY ||
-      event.key === INTEREST_STORAGE_KEY
-    ) {
-      callback();
-    }
+  const questions = await getQuestions(signal);
+  const savedIds = new Set(session.answers.map(({ question_id }) => question_id));
+  return {
+    stage1Done: questions.slice(0, TALENT_COUNT).every(({ id }) => savedIds.has(id)),
+    stage2Done: questions.slice(TALENT_COUNT).every(({ id }) => savedIds.has(id)),
+    submitted: false,
+    released: false,
   };
-  window.addEventListener('storage', handleStorage);
-  return () => window.removeEventListener('storage', handleStorage);
 }
 
 const INFO_DIALOG_CONTENT = {
@@ -89,15 +75,13 @@ function ModalShell({
   );
 }
 
-export default function StudentDashboard({
-  studentProfile,
+function StudentDashboard({
+  profile,
   assessmentSteps,
+  assessmentProgress,
   dashboardHref = '/siswa/dashboard',
 }) {
   const router = useRouter();
-  const [profile, setProfile] = useState(() =>
-    normalizeStudentProfile(studentProfile)
-  );
   const [activeTab, setActiveTab] = useState('beranda');
   const [selectedStep, setSelectedStep] = useState(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
@@ -105,17 +89,8 @@ export default function StudentDashboard({
   const [infoDialogKey, setInfoDialogKey] = useState(null);
   const [launchNotice, setLaunchNotice] = useState(null);
 
-  const completionSnapshot = useSyncExternalStore(
-    subscribeToCompletionStorage,
-    readStageCompletionSnapshot,
-    () => SERVER_COMPLETION_SNAPSHOT
-  );
-
+  const { stage1Done, stage2Done, submitted, released } = assessmentProgress;
   const resolvedSteps = useMemo(() => {
-    const [stage1Flag, stage2Flag] = completionSnapshot.split(':');
-    const stage1Done = stage1Flag === '1';
-    const stage2Done = stage2Flag === '1';
-
     return assessmentSteps
       .filter((step) => step.stepNumber === 1 || step.stepNumber === 2)
       .map((step) => {
@@ -141,7 +116,7 @@ export default function StudentDashboard({
 
         return step;
       });
-  }, [assessmentSteps, completionSnapshot]);
+  }, [assessmentSteps, stage1Done, stage2Done]);
 
   const activeStep = resolvedSteps.find((step) => step.status === 'active');
   const allCompleted =
@@ -184,14 +159,8 @@ export default function StudentDashboard({
 
   const handleConfirmLogout = () => {
     setShowLogoutDialog(false);
-    // TODO: Panggil endpoint logout backend & bersihkan token sesi sebelum redirect
-    router.push('/');
-  };
-
-  const handleProfileSaved = (updatedFields) => {
-    setProfile((prev) =>
-      normalizeStudentProfile({ ...prev, ...updatedFields })
-    );
+    clearAuthToken();
+    router.replace('/');
   };
 
   const handleFooterInfoClick = (event, linkId) => {
@@ -269,6 +238,8 @@ export default function StudentDashboard({
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 <AssessmentRoadmap
                   assessmentSteps={resolvedSteps}
+                  submitted={submitted}
+                  released={released}
                   onStartStep={handleStartStep}
                 />
                 <DashboardSidebar />
@@ -279,6 +250,8 @@ export default function StudentDashboard({
               studentProfile={profile}
               activeStep={activeStep}
               allCompleted={allCompleted}
+              submitted={submitted}
+              released={released}
               onGoToBeranda={() => setActiveTab('beranda')}
               onStartStep={handleStartStep}
             />
@@ -352,7 +325,6 @@ export default function StudentDashboard({
         <ProfileAccountModal
           studentProfile={profile}
           onClose={() => setShowProfileModal(false)}
-          onProfileSaved={handleProfileSaved}
         />
       )}
 
@@ -442,5 +414,30 @@ export default function StudentDashboard({
         </ModalShell>
       )}
     </div>
+  );
+}
+
+const DASHBOARD_SKELETON = <StudentDashboardSkeleton />;
+
+export default function StudentDashboardPageContent(props) {
+  return (
+    <StudentData
+      load={loadDashboard}
+      loadingTitle="Menyiapkan Ruang Asesmen Sanedu"
+      dataFallback={DASHBOARD_SKELETON}
+    >
+      {(progress, account) => (
+        <StudentDashboard
+          {...props}
+          assessmentProgress={progress}
+          profile={{
+            id: account.user_id,
+            name: account.participant?.full_name || account.email,
+            email: account.email,
+            role: 'Siswa',
+          }}
+        />
+      )}
+    </StudentData>
   );
 }

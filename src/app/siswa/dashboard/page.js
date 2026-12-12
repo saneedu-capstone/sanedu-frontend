@@ -1,5 +1,4 @@
 import StudentDashboard from '@/components/dashboard/StudentDashboard';
-import { DEFAULT_STUDENT_PROFILE } from '@/lib/studentProfile';
 
 const assessmentSteps = [
   {
@@ -28,7 +27,6 @@ const assessmentSteps = [
     confirmationTitle: 'Mulai Tahap 2: Tes Minat?',
     confirmationSummary:
       '210 pernyataan singkat • Suka / Tidak Suka • Progres tersimpan otomatis.',
-    // TODO: Ubah status ke 'locked' jika penguncian bertahap sudah diaktifkan dari API backend.
     status: 'available',
     statusLabel: 'Siap Dikerjakan',
     metaItems: ['210 Pernyataan', 'Suka / Tidak Suka'],
@@ -50,7 +48,6 @@ export const metadata = {
 export default function StudentDashboardPage() {
   return (
     <StudentDashboard
-      studentProfile={DEFAULT_STUDENT_PROFILE}
       assessmentSteps={assessmentSteps}
       dashboardHref="/siswa/dashboard"
     />

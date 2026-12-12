@@ -30,12 +30,12 @@ export default function InterestQuestionList({ questions, answers, onSelect }) {
                 aria-hidden="true"
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EBF3FF] text-xs font-bold text-[#0055CC] tabular-nums"
               >
-                {question.id}
+                {question.number}
               </span>
 
               <p className="pt-1 text-sm leading-snug font-medium text-[#0A1931] sm:pt-0 md:text-base">
                 <span className="sr-only">
-                  Pernyataan nomor {question.id}:{' '}
+                  Pernyataan nomor {question.number}:{' '}
                 </span>
                 {question.statement}
               </p>
@@ -44,7 +44,7 @@ export default function InterestQuestionList({ questions, answers, onSelect }) {
             {/* Sisi Kanan: 2 Tombol Pill Sejajar (Suka & Tidak Suka) */}
             <div
               role="group"
-              aria-label={`Pilihan untuk pernyataan nomor ${question.id}`}
+              aria-label={`Pilihan untuk pernyataan nomor ${question.number}`}
               className="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:items-center"
             >
               <button

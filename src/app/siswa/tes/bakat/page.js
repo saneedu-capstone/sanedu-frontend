@@ -1,5 +1,4 @@
-import TalentAssessmentView from '@/components/assessment/TalentAssessmentView';
-import { mockTalentQuestions } from '@/data/talentQuestions';
+import StudentAssessment from '@/components/assessment/StudentAssessment';
 
 export const metadata = {
   title: 'Tahap 1: Tes Bakat — Sanedu',
@@ -8,6 +7,5 @@ export const metadata = {
 };
 
 export default function TalentAssessmentPage() {
-  // TODO: Ambil daftar pernyataan dari API backend (misal fetch questions server-side) saat integrasi selesai.
-  return <TalentAssessmentView questions={mockTalentQuestions} />;
+  return <StudentAssessment stage="bakat" />;
 }

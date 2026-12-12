@@ -95,7 +95,8 @@ function TwoStageProgressStepper({ steps }) {
   );
 }
 
-function AllStagesCompletedBanner() {
+function AllStagesCompletedBanner({ submitted, released }) {
+  const actionLabel = released ? 'Lihat Hasil Analisis' : submitted ? 'Cek Status Hasil' : 'Kirim Asesmen';
   return (
     <section
       aria-labelledby="all-stages-completed-title"
@@ -113,27 +114,29 @@ function AllStagesCompletedBanner() {
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-400/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-100">
               <CheckCircle2 className="size-3.5" aria-hidden="true" />
-              Siap Melihat Hasil Analisis
+              {released ? 'Hasil Analisis Dirilis' : submitted ? 'Menunggu Tinjauan' : 'Jawaban Lengkap'}
             </span>
             <h2
               id="all-stages-completed-title"
               className="mt-2 text-lg leading-snug font-bold tracking-tight text-white sm:text-xl"
             >
-              Semua Tahap Selesai — Lihat Hasil Analisis &amp; Rekomendasi
-              Jurusan
+              Semua Tahap Selesai
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-blue-100/90 sm:text-sm">
-              Data Tes Bakat dan Tes Minat RIASEC-mu sudah lengkap. Buka laporan
-              hasil analisis lengkapmu sekarang.
+              {released
+                ? 'Laporan hasil asesmen sudah tersedia.'
+                : submitted
+                  ? 'Jawaban sudah diterima. Konsultan sedang meninjau hasilnya.'
+                  : 'Jawaban kedua tahap sudah tersimpan. Kirim asesmen untuk diproses.'}
             </p>
           </div>
         </div>
 
         <Link
-          href="/hasil"
+          href={submitted ? '/hasil' : '/siswa/tes/minat'}
           className="group inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold whitespace-nowrap text-[#0A1931] shadow-sm transition-all duration-150 hover:bg-[#EBF3FF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
-          <span>Lihat Hasil Analisis</span>
+          <span>{actionLabel}</span>
           <ArrowRight
             className="size-4 transition-transform duration-200 group-hover:translate-x-1"
             aria-hidden="true"
@@ -444,7 +447,7 @@ function SecondaryAssessmentCard({ step, onStartStep }) {
   );
 }
 
-export default function AssessmentRoadmap({ assessmentSteps, onStartStep }) {
+export default function AssessmentRoadmap({ assessmentSteps, onStartStep, submitted, released }) {
   const twoSteps = assessmentSteps.slice(0, 2);
   const allCompleted =
     twoSteps.length === 2 &&
@@ -454,7 +457,7 @@ export default function AssessmentRoadmap({ assessmentSteps, onStartStep }) {
     <section aria-label="Peta perjalanan tes" className="lg:col-span-8">
       <TwoStageProgressStepper steps={twoSteps} />
 
-      {allCompleted && <AllStagesCompletedBanner />}
+      {allCompleted && <AllStagesCompletedBanner submitted={submitted} released={released} />}
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         {twoSteps.map((step) =>

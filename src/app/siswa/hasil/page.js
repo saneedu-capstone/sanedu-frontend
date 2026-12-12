@@ -1,5 +1,4 @@
-import AnalysisReportView from '@/components/results/AnalysisReportView';
-import { mockReportData } from '@/data/reportData';
+import StudentResult from '@/components/results/StudentResult';
 
 export const metadata = {
   title: 'Hasil Analisis Tes (Laporan Minat & Bakat) — Sanedu',
@@ -8,11 +7,5 @@ export const metadata = {
 };
 
 export default function StudentAnalysisResultPage() {
-  // TODO: Ambil data hasil analisis siswa dari API backend setelah sesi asesmen tersimpan.
-  return (
-    <AnalysisReportView
-      report={mockReportData}
-      dashboardHref="/siswa/dashboard"
-    />
-  );
+  return <StudentResult />;
 }

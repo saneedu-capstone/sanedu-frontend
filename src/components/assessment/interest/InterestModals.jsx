@@ -134,12 +134,12 @@ export function IncompleteInterestModal({
           <div className="flex flex-wrap gap-1.5">
             {unansweredItems.map(({ question, pageIndex }) => (
               <button
-                key={question.id}
+                key={question.number}
                 type="button"
                 onClick={() => onJumpToQuestion(question.id, pageIndex)}
                 className="inline-flex h-8 min-w-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-[#0055CC] tabular-nums transition-colors hover:border-[#0055CC] hover:bg-[#EBF3FF]"
               >
-                {question.id}
+                {question.number}
               </button>
             ))}
           </div>
@@ -164,7 +164,7 @@ export function IncompleteInterestModal({
               }
               className="group inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#0055CC] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#003F99]"
             >
-              <span>Lengkapi No. {firstMissing.question.id}</span>
+              <span>Lengkapi No. {firstMissing.question.number}</span>
               <ArrowRight
                 className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
                 aria-hidden="true"

@@ -1,258 +1,22 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import {
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  Loader2,
-  Lock,
-  Mail,
-  ShieldCheck,
-  User,
-  X,
-} from 'lucide-react';
-import { toast } from 'sonner';
-import {
-  getAvatarInitial,
-  updateStudentPassword,
-  updateStudentProfile,
-} from '@/lib/studentProfile';
+import { Lock, Mail, ShieldCheck, User, X } from 'lucide-react';
+import { getAvatarInitial } from '@/lib/studentProfile';
 import { cn } from '@/lib/utils';
 
-const INPUT_BASE_CLASS =
-  'h-11 w-full rounded-xl border bg-white text-sm text-[#0A1931] placeholder:text-[13px] placeholder:text-slate-400 outline-none transition-all focus:ring-4';
-
-const INPUT_STATE_CLASS = {
-  normal:
-    'border-slate-200 hover:border-slate-300 focus:border-[#0055CC] focus:ring-[#0055CC]/10',
-  error: 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/10',
-};
-
-function PasswordInputField({
-  id,
-  name,
-  label,
-  value,
-  onChange,
-  placeholder,
-  autoComplete,
-  error,
-  hint,
-  disabled = false,
-}) {
-  const [showPassword, setShowPassword] = useState(false);
-  const errorId = `${id}-error`;
-
-  return (
-    <div className="space-y-1.5">
-      <label
-        htmlFor={id}
-        className="block text-[13px] font-semibold text-[#0A1931]"
-      >
-        {label}
-      </label>
-
-      <div className="relative">
-        <Lock
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#64748B]"
-        />
-
-        <input
-          id={id}
-          name={name}
-          type={showPassword ? 'text' : 'password'}
-          value={value}
-          onChange={onChange}
-          placeholder={placeholder}
-          autoComplete={autoComplete}
-          disabled={disabled}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? errorId : undefined}
-          className={cn(
-            INPUT_BASE_CLASS,
-            'pr-10 pl-9 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400',
-            error ? INPUT_STATE_CLASS.error : INPUT_STATE_CLASS.normal
-          )}
-        />
-
-        <button
-          type="button"
-          onClick={() => setShowPassword((prev) => !prev)}
-          disabled={disabled}
-          aria-label={
-            showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'
-          }
-          aria-pressed={showPassword}
-          className="absolute top-1/2 right-2 inline-flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[#64748B] transition-colors hover:bg-slate-100 hover:text-[#0A1931] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0055CC] disabled:pointer-events-none"
-        >
-          {showPassword ? (
-            <EyeOff className="size-4" aria-hidden="true" />
-          ) : (
-            <Eye className="size-4" aria-hidden="true" />
-          )}
-        </button>
-      </div>
-
-      {error ? (
-        <p
-          id={errorId}
-          role="alert"
-          className="text-xs font-medium text-rose-600"
-        >
-          {error}
-        </p>
-      ) : (
-        hint || null
-      )}
-    </div>
-  );
-}
-
-export default function ProfileAccountModal({
-  studentProfile,
-  onClose,
-  onProfileSaved,
-}) {
+export default function ProfileAccountModal({ studentProfile, onClose }) {
   const [activeTab, setActiveTab] = useState('profile');
-
-  // Tab 1: Data Siswa
-  const [fullName, setFullName] = useState(studentProfile.name);
-  const [fullNameError, setFullNameError] = useState('');
-  const [isSavingProfile, setIsSavingProfile] = useState(false);
-
-  // Tab 2: Keamanan Akun (Ganti Kata Sandi)
-  const [passwordForm, setPasswordForm] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmNewPassword: '',
-  });
-  const [passwordErrors, setPasswordErrors] = useState({});
-  const [isSavingPassword, setIsSavingPassword] = useState(false);
-
-  const isBusy = isSavingProfile || isSavingPassword;
-  const previewInitial = getAvatarInitial(fullName);
-  const previewName = fullName.trim() || 'Siswa Sanedu';
+  const previewName = studentProfile.name || 'Siswa Sanedu';
+  const previewInitial = getAvatarInitial(previewName);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape' && !isBusy) {
-        onClose();
-      }
+      if (event.key === 'Escape') onClose();
     };
-
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isBusy, onClose]);
-
-  const handleBackdropClose = () => {
-    if (isBusy) return;
-    onClose();
-  };
-
-  const handleProfileSubmit = async (event) => {
-    event.preventDefault();
-    if (isBusy) return;
-    const trimmedName = fullName.trim();
-    if (!trimmedName) {
-      setFullNameError('Nama lengkap wajib diisi');
-      return;
-    }
-    if (trimmedName.length < 2) {
-      setFullNameError('Nama lengkap minimal 2 karakter');
-      return;
-    }
-
-    setIsSavingProfile(true);
-    try {
-      const updatedFields = await updateStudentProfile({
-        fullName: trimmedName,
-      });
-      onProfileSaved(updatedFields);
-      toast.success('Profil berhasil diperbarui');
-      onClose();
-    } catch {
-      toast.error('Gagal memperbarui profil. Silakan coba lagi.');
-    } finally {
-      setIsSavingProfile(false);
-    }
-  };
-
-  const handlePasswordChange = (field) => (event) => {
-    const nextValue = event.target.value;
-    setPasswordForm((prev) => {
-      const updated = { ...prev, [field]: nextValue };
-
-      setPasswordErrors((prevErrors) => {
-        const nextErrors = { ...prevErrors, [field]: '' };
-        if (
-          (field === 'newPassword' || field === 'confirmNewPassword') &&
-          updated.confirmNewPassword &&
-          updated.newPassword === updated.confirmNewPassword
-        ) {
-          nextErrors.confirmNewPassword = '';
-        }
-        return nextErrors;
-      });
-
-      return updated;
-    });
-  };
-
-  const validatePasswordForm = () => {
-    const nextErrors = {};
-
-    if (!passwordForm.currentPassword) {
-      nextErrors.currentPassword = 'Kata sandi saat ini wajib diisi';
-    }
-
-    if (!passwordForm.newPassword) {
-      nextErrors.newPassword = 'Kata sandi baru wajib diisi';
-    } else if (passwordForm.newPassword.length < 8) {
-      nextErrors.newPassword = 'Kata sandi baru minimal 8 karakter';
-    } else if (passwordForm.newPassword === passwordForm.currentPassword) {
-      nextErrors.newPassword =
-        'Kata sandi baru harus berbeda dari kata sandi saat ini';
-    }
-
-    if (!passwordForm.confirmNewPassword) {
-      nextErrors.confirmNewPassword = 'Konfirmasi kata sandi baru wajib diisi';
-    } else if (passwordForm.confirmNewPassword !== passwordForm.newPassword) {
-      nextErrors.confirmNewPassword = 'Konfirmasi kata sandi tidak cocok';
-    }
-
-    setPasswordErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
-  };
-
-  const handlePasswordSubmit = async (event) => {
-    event.preventDefault();
-    if (isBusy) return;
-    if (!validatePasswordForm()) return;
-
-    setIsSavingPassword(true);
-    try {
-      await updateStudentPassword(passwordForm);
-      toast.success('Kata sandi berhasil diperbarui');
-      setPasswordForm({
-        currentPassword: '',
-        newPassword: '',
-        confirmNewPassword: '',
-      });
-      onClose();
-    } catch {
-      toast.error('Gagal memperbarui kata sandi. Silakan coba lagi.');
-    } finally {
-      setIsSavingPassword(false);
-    }
-  };
-
-  const hasMinLength = passwordForm.newPassword.length >= 8;
-  const passwordsMatch =
-    Boolean(passwordForm.newPassword) &&
-    Boolean(passwordForm.confirmNewPassword) &&
-    passwordForm.newPassword === passwordForm.confirmNewPassword;
+  }, [onClose]);
 
   return (
     <div
@@ -261,7 +25,7 @@ export default function ProfileAccountModal({
       aria-labelledby="profile-modal-title"
       aria-describedby="profile-modal-description"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A1931]/40 p-4 backdrop-blur-xs"
-      onClick={handleBackdropClose}
+      onClick={onClose}
     >
       <div
         className="max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xl md:p-7"
@@ -278,8 +42,7 @@ export default function ProfileAccountModal({
 
           <button
             type="button"
-            onClick={handleBackdropClose}
-            disabled={isBusy}
+            onClick={onClose}
             aria-label="Tutup pengaturan profil"
             className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[#64748B] transition-colors hover:bg-slate-100 hover:text-[#0A1931] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC] disabled:pointer-events-none disabled:opacity-50"
           >
@@ -291,8 +54,7 @@ export default function ProfileAccountModal({
           id="profile-modal-description"
           className="mt-1 text-sm leading-relaxed text-[#64748B]"
         >
-          Perbarui nama tampilanmu agar informasi pada laporan hasil tes selalu
-          akurat.
+          Nama dan email ditampilkan dari akunmu.
         </p>
 
         {/* Tab Switcher Ringkas */}
@@ -307,7 +69,6 @@ export default function ProfileAccountModal({
             id="tab-data-siswa"
             aria-selected={activeTab === 'profile'}
             aria-controls="panel-data-siswa"
-            disabled={isBusy}
             onClick={() => setActiveTab('profile')}
             className={cn(
               'cursor-pointer rounded-lg px-3 py-2 text-sm transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0055CC]',
@@ -325,7 +86,6 @@ export default function ProfileAccountModal({
             id="tab-keamanan-akun"
             aria-selected={activeTab === 'security'}
             aria-controls="panel-keamanan-akun"
-            disabled={isBusy}
             onClick={() => setActiveTab('security')}
             className={cn(
               'cursor-pointer rounded-lg px-3 py-2 text-sm transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0055CC]',
@@ -340,12 +100,10 @@ export default function ProfileAccountModal({
 
         {/* Tab 1: Data Siswa */}
         {activeTab === 'profile' ? (
-          <form
+          <div
             id="panel-data-siswa"
             role="tabpanel"
             aria-labelledby="tab-data-siswa"
-            onSubmit={handleProfileSubmit}
-            noValidate
           >
             {/* Avatar Inisial + Info Badge */}
             <div className="mb-5 flex items-center gap-3.5 rounded-2xl border border-slate-200/70 bg-[#FAFAFC] p-3.5">
@@ -390,38 +148,11 @@ export default function ProfileAccountModal({
                     id="profile-full-name"
                     name="fullName"
                     type="text"
-                    value={fullName}
-                    onChange={(event) => {
-                      setFullName(event.target.value);
-                      setFullNameError('');
-                    }}
-                    placeholder="Contoh: Budi Santoso"
-                    autoComplete="name"
-                    disabled={isSavingProfile}
-                    aria-invalid={Boolean(fullNameError)}
-                    aria-describedby={
-                      fullNameError
-                        ? 'profile-full-name-error'
-                        : undefined
-                    }
-                    className={cn(
-                      INPUT_BASE_CLASS,
-                      'pr-3.5 pl-9 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400',
-                      fullNameError
-                        ? INPUT_STATE_CLASS.error
-                        : INPUT_STATE_CLASS.normal
-                    )}
+                    value={studentProfile.name}
+                    readOnly
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pr-9 pl-9 text-sm text-[#64748B]"
                   />
                 </div>
-                {fullNameError && (
-                  <p
-                    id="profile-full-name-error"
-                    role="alert"
-                    className="text-xs font-medium text-rose-600"
-                  >
-                    {fullNameError}
-                  </p>
-                )}
               </div>
 
               {/* 2. Email Siswa */}
@@ -457,147 +188,23 @@ export default function ProfileAccountModal({
               </div>
             </div>
 
-            {/* Tombol Aksi Bawah */}
-            <div className="mt-6 flex justify-end gap-3 border-t border-slate-100 pt-4">
-              <button
-                type="button"
-                onClick={handleBackdropClose}
-                disabled={isSavingProfile}
-                className="cursor-pointer rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#0A1931] transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                Batal
-              </button>
-
-              <button
-                type="submit"
-                disabled={isSavingProfile}
-                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0055CC] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#003F99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC] disabled:cursor-not-allowed disabled:opacity-75"
-              >
-                {isSavingProfile ? (
-                  <>
-                    <Loader2
-                      className="size-4 animate-spin"
-                      aria-hidden="true"
-                    />
-                    <span>Menyimpan...</span>
-                  </>
-                ) : (
-                  <span>Simpan Perubahan</span>
-                )}
-              </button>
-            </div>
-          </form>
+          </div>
         ) : (
           /* Tab 2: Keamanan Akun (Ganti Kata Sandi) */
-          <form
+          <div
             id="panel-keamanan-akun"
             role="tabpanel"
             aria-labelledby="tab-keamanan-akun"
-            onSubmit={handlePasswordSubmit}
-            noValidate
           >
             <div className="mb-5 flex items-start gap-3 rounded-2xl border border-[#0055CC]/15 bg-[#EBF3FF]/60 p-3.5">
               <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#0055CC] shadow-2xs">
                 <ShieldCheck className="size-4.5" aria-hidden="true" />
               </div>
               <p className="text-xs leading-relaxed text-[#0A1931]">
-                Gunakan kata sandi yang kuat minimal{' '}
-                <span className="font-semibold">8 karakter</span> agar akun dan
-                laporan asesmenmu tetap terlindungi.
+                Perubahan kata sandi mandiri belum tersedia. Hubungi konsultan untuk bantuan akun.
               </p>
             </div>
-
-            <div className="space-y-4">
-              <PasswordInputField
-                id="current-password"
-                name="currentPassword"
-                label="Kata Sandi Saat Ini"
-                value={passwordForm.currentPassword}
-                onChange={handlePasswordChange('currentPassword')}
-                placeholder="Masukkan kata sandi saat ini"
-                autoComplete="current-password"
-                error={passwordErrors.currentPassword}
-                disabled={isSavingPassword}
-              />
-
-              <PasswordInputField
-                id="new-password"
-                name="newPassword"
-                label="Kata Sandi Baru"
-                value={passwordForm.newPassword}
-                onChange={handlePasswordChange('newPassword')}
-                placeholder="Minimal 8 karakter"
-                autoComplete="new-password"
-                error={passwordErrors.newPassword}
-                disabled={isSavingPassword}
-                hint={
-                  <p
-                    className={cn(
-                      'inline-flex items-center gap-1 text-xs',
-                      hasMinLength
-                        ? 'font-medium text-emerald-600'
-                        : 'text-[#64748B]'
-                    )}
-                  >
-                    {hasMinLength && (
-                      <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                    )}
-                    <span>Minimal 8 karakter</span>
-                  </p>
-                }
-              />
-
-              <PasswordInputField
-                id="confirm-new-password"
-                name="confirmNewPassword"
-                label="Konfirmasi Kata Sandi Baru"
-                value={passwordForm.confirmNewPassword}
-                onChange={handlePasswordChange('confirmNewPassword')}
-                placeholder="Ulangi kata sandi baru"
-                autoComplete="new-password"
-                error={passwordErrors.confirmNewPassword}
-                disabled={isSavingPassword}
-                hint={
-                  passwordsMatch ? (
-                    <p className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
-                      <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                      <span>Kata sandi baru cocok</span>
-                    </p>
-                  ) : null
-                }
-              />
-            </div>
-
-            {/* Tombol Aksi Bawah */}
-            <div className="mt-6 flex justify-end gap-3 border-t border-slate-100 pt-4">
-              <button
-                type="button"
-                onClick={handleBackdropClose}
-                disabled={isSavingPassword}
-                className="cursor-pointer rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#0A1931] transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                Batal
-              </button>
-
-              <button
-                type="submit"
-                disabled={isSavingPassword}
-                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0055CC] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#003F99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC] disabled:cursor-not-allowed disabled:opacity-75"
-              >
-                {isSavingPassword ? (
-                  <>
-                    <Loader2
-                      className="size-4 animate-spin"
-                      aria-hidden="true"
-                    />
-                    <span>Memperbarui...</span>
-                  </>
-                ) : (
-                  <span>Perbarui Kata Sandi</span>
-                )}
-              </button>
-            </div>
-          </form>
+          </div>
         )}
       </div>
     </div>

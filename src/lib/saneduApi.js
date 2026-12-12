@@ -1,4 +1,6 @@
 import { toast } from 'sonner';
+import { API_BASE_URL, clearAuthToken, getAuthToken } from './axios';
+
 import {
   MOCK_AUTH_ME_RESPONSE,
   MOCK_HEALTH_RESPONSE,
@@ -7,13 +9,9 @@ import {
   toSessionListItem,
 } from '@/data/mockConsultantApi';
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL || '/api/v1'
-).replace(/\/$/, '');
+export { clearAuthToken, getAuthToken };
 
 const USE_MOCK_API = process.env.NEXT_PUBLIC_API_MODE !== 'live';
-
-const TOKEN_STORAGE_KEY = 'sanedu_access_token';
 
 /**
  * Pemetaan kode error standar Kontrak API Sanedu v0.2 ke pesan user-friendly.
@@ -39,28 +37,6 @@ export class SaneduApiError extends Error {
     this.name = 'SaneduApiError';
     this.status = status;
     this.code = code;
-  }
-}
-
-export function getAuthToken() {
-  if (typeof window === 'undefined') return null;
-  try {
-    return (
-      window.localStorage.getItem(TOKEN_STORAGE_KEY) ||
-      window.sessionStorage.getItem(TOKEN_STORAGE_KEY)
-    );
-  } catch {
-    return null;
-  }
-}
-
-export function clearAuthToken() {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
-    window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-  } catch {
-    // Abaikan error akses storage
   }
 }
 
@@ -110,7 +86,10 @@ export function notifyApiError(error, fallbackMessage = 'Permintaan gagal dipros
 export async function apiRequest(path, options = {}) {
   const { method = 'GET', params, body, auth = true, signal } = options;
 
-  const url = new URL(`${API_BASE_URL}${path}`, 'http://placeholder.local');
+  const normalizedPath = path.startsWith('/api/v1/')
+    ? path.slice('/api/v1'.length)
+    : path;
+  const url = new URL(`${API_BASE_URL}${normalizedPath}`, 'http://placeholder.local');
   if (params) {
     Object.entries(params).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '' && value !== 'all') {
@@ -167,6 +146,7 @@ export async function apiRequest(path, options = {}) {
       (response.status === 401 ? 'UNAUTHORIZED' : 'UNKNOWN_ERROR');
     const errorMessage =
       payload?.error?.message ||
+      payload?.message ||
       SANEDU_ERROR_MESSAGES[errorCode] ||
       `Permintaan gagal (${response.status}).`;
 
@@ -251,7 +231,7 @@ export async function getAdminSessions({
   released = 'all',
   review_status = 'all',
   page = 1,
-  page_size = 10,
+  page_size = 20,
 } = {}) {
   if (!USE_MOCK_API) {
     return apiRequest('/admin/sessions', {

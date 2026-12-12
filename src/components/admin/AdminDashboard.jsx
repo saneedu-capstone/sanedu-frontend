@@ -10,7 +10,6 @@ import {
   getAdminSessionDetail,
   getAdminSessions,
   getAuthMe,
-  getHealth,
   getUsers,
   notifyApiError,
   regenerateSessionAi,
@@ -31,7 +30,7 @@ const DEFAULT_SESSION_FILTERS = {
   released: 'all',
   review_status: 'all',
   page: 1,
-  page_size: 10,
+  page_size: 20,
 };
 
 const DEFAULT_USER_FILTERS = {
@@ -43,7 +42,6 @@ const DEFAULT_USER_FILTERS = {
 
 export default function AdminDashboard({
   initialAuthMe,
-  initialHealth,
   initialSessionsResponse,
   initialUsersResponse,
 }) {
@@ -53,16 +51,13 @@ export default function AdminDashboard({
   const [activeModule, setActiveModule] = useState('sessions');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState(initialAuthMe);
-  const [healthStatus, setHealthStatus] = useState(
-    initialHealth?.status === 'ok' ? 'ok' : 'loading'
-  );
 
   // Module 1: Sesi & Hasil Tes
   const [sessionFilters, setSessionFilters] = useState(DEFAULT_SESSION_FILTERS);
   const [sessions, setSessions] = useState(initialSessionsResponse?.items || []);
   const [sessionsMeta, setSessionsMeta] = useState({
     page: initialSessionsResponse?.page || 1,
-    page_size: initialSessionsResponse?.page_size || 10,
+    page_size: initialSessionsResponse?.page_size || 20,
     total: initialSessionsResponse?.total || 0,
     total_pages: initialSessionsResponse?.total_pages || 1,
   });
@@ -104,22 +99,17 @@ export default function AdminDashboard({
     });
   }, [router]);
 
-  // Sinkronkan /auth/me dan /health saat mount
+  // Sinkronkan /auth/me saat mount
   useEffect(() => {
     let active = true;
 
     async function bootstrapShell() {
       try {
-        const [meRes, healthRes] = await Promise.all([
-          getAuthMe(),
-          getHealth(),
-        ]);
+        const meRes = await getAuthMe();
         if (!active) return;
         if (meRes) setCurrentUser(meRes);
-        setHealthStatus(healthRes?.status === 'ok' ? 'ok' : 'degraded');
       } catch (error) {
         if (!active) return;
-        setHealthStatus('degraded');
         notifyApiError(error, 'Gagal memuat informasi sesi konsultan.');
       }
     }
@@ -308,7 +298,6 @@ export default function AdminDashboard({
       <div className="flex min-w-0 flex-1 flex-col bg-[#FAFAFC] bg-[radial-gradient(#cbd5e180_1px,transparent_1px)] bg-size-[24px_24px]">
         <AdminTopHeader
           activeModule={activeModule}
-          healthStatus={healthStatus}
           navigationOpen={mobileNavOpen}
           onOpenNavigation={() => setMobileNavOpen(true)}
         />

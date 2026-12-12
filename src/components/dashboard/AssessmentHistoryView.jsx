@@ -12,6 +12,8 @@ export default function AssessmentHistoryView({
   studentProfile,
   activeStep,
   allCompleted = false,
+  submitted = false,
+  released = false,
   onGoToBeranda,
   onStartStep,
 }) {
@@ -35,15 +37,15 @@ export default function AssessmentHistoryView({
           id="history-heading"
           className="mt-3 text-2xl font-bold tracking-tight text-[#0A1931]"
         >
-          {allCompleted
-            ? 'Hasil Analisis & Rekomendasi Jurusan Siap'
-            : 'Belum Ada Laporan Hasil Selesai'}
+          {released ? 'Laporan Hasil Asesmen' : submitted ? 'Hasil Menunggu Tinjauan' : 'Belum Ada Laporan Dirilis'}
         </h1>
 
         <p className="mx-auto mt-2.5 max-w-xl text-sm leading-relaxed text-[#64748B]">
-          {allCompleted
-            ? `Halo, ${getFirstName(studentProfile.name)}. Kedua tahapan asesmenmu sudah selesai dan laporan rekomendasi jurusanmu siap dibuka.`
-            : `Halo, ${getFirstName(studentProfile.name)}. Laporan digital interaktif rekomendasi jurusanmu akan otomatis muncul di halaman ini begitu kamu menyelesaikan seluruh rangkaian Tahap 1 dan Tahap 2.`}
+          Halo, {getFirstName(studentProfile.name)}. {released
+            ? 'Laporan asesmenmu sudah bisa dibuka.'
+            : submitted
+              ? 'Konsultan sedang meninjau hasil asesmenmu.'
+              : 'Selesaikan dan kirim kedua tahap asesmen agar hasil bisa ditinjau.'}
         </p>
 
         <div className="mx-auto mt-6 flex max-w-md items-center justify-center gap-2 rounded-xl border border-slate-200/70 bg-[#FAFAFC] px-4 py-3 text-xs text-[#64748B]">
@@ -51,8 +53,12 @@ export default function AssessmentHistoryView({
           <span>
             Status saat ini:{' '}
             <strong className="text-[#0A1931]">
-              {allCompleted
-                ? 'Siap Melihat Hasil Analisis'
+              {released
+                ? 'Hasil Dirilis'
+                : submitted
+                  ? 'Menunggu Tinjauan'
+                  : allCompleted
+                    ? 'Siap Dikirim'
                 : activeStep
                   ? activeStep.title
                   : 'Siap Dikerjakan'}
@@ -63,10 +69,10 @@ export default function AssessmentHistoryView({
         <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
           {allCompleted ? (
             <Link
-              href="/hasil"
+              href={submitted ? '/hasil' : '/siswa/tes/minat'}
               className="group inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0055CC] px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#003F99] sm:w-auto"
             >
-              <span>Lihat Hasil Analisis</span>
+              <span>{released ? 'Lihat Hasil Analisis' : submitted ? 'Cek Status Hasil' : 'Kirim Asesmen'}</span>
               <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
           ) : (

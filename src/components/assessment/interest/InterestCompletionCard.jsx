@@ -14,6 +14,7 @@ export default function InterestCompletionCard({
   totalQuestions,
   partStats,
   onFinishAndAnalyze,
+  isSubmitting,
   onReviewAnswers,
 }) {
   return (
@@ -86,9 +87,10 @@ export default function InterestCompletionCard({
         <button
           type="button"
           onClick={onFinishAndAnalyze}
+          disabled={isSubmitting}
           className="group inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0055CC] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#003F99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC]"
         >
-          <span>Selesai &amp; Lihat Hasil</span>
+          <span>{isSubmitting ? 'Mengirim…' : 'Kirim & Lihat Status Hasil'}</span>
           <ArrowRight
             className="size-4 transition-transform duration-150 group-hover:translate-x-0.5"
             aria-hidden="true"

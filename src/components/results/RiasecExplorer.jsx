@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle2, MousePointerClick } from 'lucide-react';
+import { MousePointerClick } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const CENTER_X = 240;
@@ -39,8 +39,7 @@ function buildPolygonPoints(dimensions, radiiScale) {
 }
 
 export default function RiasecExplorer({ riasecDimensions, talentProfile }) {
-  // Default pilih dimensi dengan peringkat tertinggi (Investigative)
-  const topDimension = [...riasecDimensions].sort((a, b) => a.rank - b.rank)[0];
+  const topDimension = [...riasecDimensions].sort((a, b) => b.score - a.score)[0];
   const [selectedCode, setSelectedCode] = useState(topDimension?.code || 'I');
 
   const selectedDimension =
@@ -309,7 +308,7 @@ export default function RiasecExplorer({ riasecDimensions, talentProfile }) {
               <span
                 className={cn(
                   'inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold',
-                  selectedDimension.rank <= 2
+                  selectedDimension.statusLabel === 'Dimensi Dominan'
                     ? 'bg-[#EBF3FF] text-[#0055CC]'
                     : 'bg-slate-100 text-[#64748B]'
                 )}
@@ -317,8 +316,7 @@ export default function RiasecExplorer({ riasecDimensions, talentProfile }) {
                 {selectedDimension.statusLabel}
               </span>
               <span className="font-mono text-xs font-medium text-[#64748B]">
-                Kode {selectedDimension.code} • Peringkat #
-                {selectedDimension.rank}
+                Kode {selectedDimension.code}
               </span>
             </div>
 
@@ -351,36 +349,6 @@ export default function RiasecExplorer({ riasecDimensions, talentProfile }) {
               />
             </div>
 
-            {/* Karakter Utama */}
-            <div className="mt-5">
-              <h4 className="text-xs font-semibold tracking-wider text-[#0A1931] uppercase">
-                Karakter Utama
-              </h4>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#64748B]">
-                {selectedDimension.characterSummary}
-              </p>
-            </div>
-
-            {/* Kekuatan & Gaya Belajar Terkait */}
-            <div className="mt-4">
-              <h4 className="text-xs font-semibold tracking-wider text-[#0A1931] uppercase">
-                Kekuatan &amp; Gaya Belajar Terkait
-              </h4>
-              <ul className="mt-2 space-y-2">
-                {selectedDimension.learningPoints.map((point) => (
-                  <li
-                    key={point}
-                    className="flex items-start gap-2.5 text-sm leading-relaxed text-[#64748B]"
-                  >
-                    <CheckCircle2
-                      className="mt-0.5 size-4 shrink-0 text-[#0055CC]"
-                      aria-hidden="true"
-                    />
-                    <span>{point}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
           </div>
 
           {/* Bagian Bawah: Profil Bakat & Gaya Belajar (4 Slim Bars) */}

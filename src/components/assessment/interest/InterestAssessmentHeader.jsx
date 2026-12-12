@@ -13,6 +13,8 @@ export default function InterestAssessmentHeader({
   // Tahap 2 merepresentasikan 50% - 100% dari total 2 tahapan asesmen
   const overallProgressPercentage = 50 + Math.round(stageRatio * 50);
 
+  const saveLabel = saveStatus === 'failed' ? 'Belum tersimpan' : saveStatus === 'saving' ? 'Menyimpan…' : 'Tersimpan otomatis';
+
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
       <div className="mx-auto flex h-15 max-w-4xl items-center justify-between gap-2 px-4 sm:h-16 sm:gap-4">
@@ -68,24 +70,21 @@ export default function InterestAssessmentHeader({
           <div
             role="status"
             aria-live="polite"
-            title={
-              saveStatus === 'saving'
-                ? 'Menyimpan progres...'
-                : 'Tersimpan otomatis'
-            }
+            title={saveLabel}
             className={cn(
               'inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-2 text-xs font-medium text-emerald-700 transition-opacity md:px-2.5',
-              saveStatus === 'saving' && 'opacity-75'
+              saveStatus === 'saving' && 'opacity-75',
+              saveStatus === 'failed' && 'border-rose-200 bg-rose-50 text-rose-700'
             )}
           >
             <CheckCircle2
               aria-hidden="true"
-              className="size-4 shrink-0 text-emerald-600"
+              className="size-4 shrink-0"
             />
             <span className="hidden whitespace-nowrap md:inline">
-              {saveStatus === 'saving' ? 'Menyimpan...' : 'Tersimpan otomatis'}
+              {saveLabel}
             </span>
-            <span className="sr-only md:hidden">Tersimpan otomatis</span>
+            <span className="sr-only md:hidden">{saveLabel}</span>
           </div>
 
           <button

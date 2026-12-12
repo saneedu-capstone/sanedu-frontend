@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -11,13 +11,14 @@ import {
   Lock,
   Mail,
 } from 'lucide-react';
+import { apiErrorMessage, storeAuthToken } from '@/lib/axios';
+import { signIn } from '@/lib/studentApi';
 import { AuthInputField } from './AuthFields';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginForm() {
   const router = useRouter();
-  const timersRef = useRef([]);
 
   const [formData, setFormData] = useState({
     email: '',
@@ -29,14 +30,10 @@ export default function LoginForm() {
   const [showForgotHint, setShowForgotHint] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
 
-  useEffect(() => {
-    const timers = timersRef.current;
-    return () => {
-      timers.forEach((timerId) => clearTimeout(timerId));
-    };
-  }, []);
+  const [requestError, setRequestError] = useState('');
 
   const handleFieldChange = (field) => (event) => {
+    setRequestError('');
     const nextValue =
       field === 'rememberMe' ? event.target.checked : event.target.value;
 
@@ -52,38 +49,40 @@ export default function LoginForm() {
 
     if (!trimmedEmail) {
       nextErrors.email = 'Email wajib diisi';
-    } else if (!EMAIL_REGEX.test(trimmedEmail)) {
+    } else if (trimmedEmail.length > 150 || !EMAIL_REGEX.test(trimmedEmail)) {
       nextErrors.email = 'Format email belum valid';
     }
 
     if (!formData.password) {
       nextErrors.password = 'Kata sandi wajib diisi';
+    } else if (formData.password.length > 128) {
+      nextErrors.password = 'Maksimal 128 karakter';
     }
 
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    if (isSubmitting || submitSuccess) return;
-    if (!validate()) return;
+    if (isSubmitting || submitSuccess || !validate()) return;
 
-    setShowForgotHint(false);
+    setRequestError('');
     setIsSubmitting(true);
-
-    // TODO: Integrasikan endpoint API login backend & penyimpanan token sesi
-    const submitTimer = setTimeout(() => {
-      setIsSubmitting(false);
+    setShowForgotHint(false);
+    try {
+      const { access_token, user } = await signIn({
+        email: formData.email.trim(),
+        password: formData.password,
+      });
+      storeAuthToken(access_token, formData.rememberMe);
       setSubmitSuccess(true);
-
-      const redirectTimer = setTimeout(() => {
-        router.push('/siswa/dashboard');
-      }, 600);
-      timersRef.current.push(redirectTimer);
-    }, 850);
-
-    timersRef.current.push(submitTimer);
+      router.replace(user.role === 'consultant' ? '/admin/dashboard' : '/siswa/dashboard');
+    } catch (error) {
+      setRequestError(apiErrorMessage(error, 'Gagal masuk. Silakan coba lagi.'));
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -105,7 +104,7 @@ export default function LoginForm() {
           className="mt-5 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-700"
         >
           <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
-          <span>Berhasil masuk! Mengarahkan ke dashboard siswa...</span>
+          <span>Berhasil masuk! Mengarahkan ke dashboard...</span>
         </div>
       )}
 
@@ -133,6 +132,11 @@ export default function LoginForm() {
 
       {/* Login Form */}
       <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
+        {requestError && (
+          <p role="alert" className="rounded-lg bg-rose-50 p-2.5 text-sm text-rose-700">
+            {requestError}
+          </p>
+        )}
         <AuthInputField
           id="login-email"
           name="email"

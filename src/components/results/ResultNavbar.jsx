@@ -2,14 +2,13 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { Check, RotateCcw, Share2 } from 'lucide-react';
+import { Check, Share2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export default function ResultNavbar({
   dashboardHref = '/siswa/dashboard',
   isCopied = false,
   onShareClick,
-  onRetakeClick,
 }) {
   const handleScrollTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -62,7 +61,7 @@ export default function ResultNavbar({
           </button>
         </nav>
 
-        {/* Kanan: Tombol Bagikan & Ulangi Tes */}
+        {/* Kanan: Tombol Bagikan */}
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
@@ -88,14 +87,6 @@ export default function ResultNavbar({
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={onRetakeClick}
-            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-2.5 text-xs font-semibold whitespace-nowrap text-[#0A1931] transition-colors duration-150 hover:border-[#0055CC]/40 hover:bg-[#EBF3FF]/60 hover:text-[#0055CC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC] sm:px-3.5 sm:text-sm"
-          >
-            <RotateCcw className="size-3.5 shrink-0" aria-hidden="true" />
-            <span>Ulangi Tes</span>
-          </button>
         </div>
       </div>
 

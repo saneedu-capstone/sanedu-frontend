@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -11,13 +11,14 @@ import {
   Mail,
   User,
 } from 'lucide-react';
+import { apiErrorMessage, storeAuthToken } from '@/lib/axios';
+import { registerStudent } from '@/lib/studentApi';
 import { AuthInputField } from './AuthFields';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function RegisterForm() {
   const router = useRouter();
-  const timersRef = useRef([]);
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -29,14 +30,10 @@ export default function RegisterForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
 
-  useEffect(() => {
-    const timers = timersRef.current;
-    return () => {
-      timers.forEach((timerId) => clearTimeout(timerId));
-    };
-  }, []);
+  const [requestError, setRequestError] = useState('');
 
   const handleFieldChange = (field) => (event) => {
+    setRequestError('');
     const nextValue = event.target.value;
     setFormData((prev) => {
       const updated = { ...prev, [field]: nextValue };
@@ -64,20 +61,20 @@ export default function RegisterForm() {
 
     if (!trimmedName) {
       nextErrors.fullName = 'Nama lengkap wajib diisi';
-    } else if (trimmedName.length < 2) {
-      nextErrors.fullName = 'Nama lengkap minimal 2 karakter';
+    } else if (trimmedName.length > 150) {
+      nextErrors.fullName = 'Nama lengkap maksimal 150 karakter';
     }
 
     if (!trimmedEmail) {
       nextErrors.email = 'Email wajib diisi';
-    } else if (!EMAIL_REGEX.test(trimmedEmail)) {
+    } else if (trimmedEmail.length > 150 || !EMAIL_REGEX.test(trimmedEmail)) {
       nextErrors.email = 'Format email belum valid';
     }
 
     if (!formData.password) {
       nextErrors.password = 'Kata sandi wajib diisi';
-    } else if (formData.password.length < 6) {
-      nextErrors.password = 'Minimal 6 karakter';
+    } else if (formData.password.length < 8 || formData.password.length > 128) {
+      nextErrors.password = 'Gunakan 8–128 karakter';
     }
 
     if (!formData.confirmPassword) {
@@ -90,25 +87,30 @@ export default function RegisterForm() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    if (isSubmitting || submitSuccess) return;
-    if (!validate()) return;
+    if (isSubmitting || submitSuccess || !validate()) return;
 
+    setRequestError('');
     setIsSubmitting(true);
-
-    // TODO: Integrasikan endpoint API register backend & penyimpanan token sesi
-    const submitTimer = setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      const { access_token } = await registerStudent({
+        full_name: formData.fullName.trim(),
+        email: formData.email.trim(),
+        password: formData.password,
+      });
+      storeAuthToken(access_token);
       setSubmitSuccess(true);
-
-      const redirectTimer = setTimeout(() => {
-        router.push('/siswa/dashboard');
-      }, 600);
-      timersRef.current.push(redirectTimer);
-    }, 850);
-
-    timersRef.current.push(submitTimer);
+      router.replace('/siswa/dashboard');
+    } catch (error) {
+      if (error.response?.data?.error?.code === 'EMAIL_ALREADY_REGISTERED') {
+        setErrors((prev) => ({ ...prev, email: 'Email sudah terdaftar' }));
+      } else {
+        setRequestError(apiErrorMessage(error, 'Gagal mendaftar. Silakan coba lagi.'));
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const passwordsMatch =
@@ -149,6 +151,11 @@ export default function RegisterForm() {
 
       {/* Register Form (API Contract: fullName, email, password, confirmPassword) */}
       <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
+        {requestError && (
+          <p role="alert" className="rounded-lg bg-rose-50 p-2.5 text-sm text-rose-700">
+            {requestError}
+          </p>
+        )}
         <AuthInputField
           id="register-fullname"
           name="fullName"

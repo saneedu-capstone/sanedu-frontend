@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, LayoutGrid } from 'lucide-react';
 import {
@@ -9,7 +9,9 @@ import {
   buildInterestPages,
 } from '@/data/interestQuestions';
 import { cn } from '@/lib/utils';
-import AnalysisLoadingScreen from '../AnalysisLoadingScreen';
+import { apiErrorMessage, clearAuthToken } from '@/lib/axios';
+import { submitAssessment } from '@/lib/studentApi';
+import useAssessmentSave from '../useAssessmentSave';
 import InterestAssessmentHeader from './InterestAssessmentHeader';
 import InterestCompletionCard from './InterestCompletionCard';
 import { ExitInterestModal, IncompleteInterestModal } from './InterestModals';
@@ -18,161 +20,28 @@ import InterestPartHeaderCard from './InterestPartHeaderCard';
 import InterestPartTransitionCard from './InterestPartTransitionCard';
 import InterestQuestionList from './InterestQuestionList';
 
-const STORAGE_KEY = 'sanedu_interest_assessment_v1';
-
-const INITIAL_PROGRESS_STATE = {
-  answers: {},
-  currentPage: 0,
-  transitionPart: null,
-  isCompleted: false,
-};
-
-let cachedRawStorage = null;
-let cachedSnapshot = INITIAL_PROGRESS_STATE;
-let isStorageBlocked = false;
-const storeListeners = new Set();
-
-function sanitizeProgressState(parsed, questions, totalPages) {
-  if (
-    !parsed ||
-    typeof parsed !== 'object' ||
-    questions.length === 0 ||
-    totalPages === 0
-  ) {
-    return INITIAL_PROGRESS_STATE;
-  }
-
-  const validQuestionIds = new Set(questions.map((q) => q.id));
-  const rawAnswers =
-    parsed.answers && typeof parsed.answers === 'object' ? parsed.answers : {};
-  const cleanAnswers = {};
-
-  for (const [key, val] of Object.entries(rawAnswers)) {
-    const qId = Number(key);
-    if (
-      validQuestionIds.has(qId) &&
-      (val === INTEREST_CHOICE_OPTIONS.LIKE ||
-        val === INTEREST_CHOICE_OPTIONS.DISLIKE)
-    ) {
-      cleanAnswers[qId] = val;
-    }
-  }
-
-  const rawPage = Number(parsed.currentPage);
-  const cleanPage =
-    Number.isInteger(rawPage) && rawPage >= 0 && rawPage < totalPages
-      ? rawPage
-      : 0;
-
-  const cleanTransition =
-    parsed.transitionPart === 1 || parsed.transitionPart === 2
-      ? parsed.transitionPart
-      : null;
-
-  const cleanCompleted =
-    Boolean(parsed.isCompleted) &&
-    Object.keys(cleanAnswers).length === questions.length;
-
-  return {
-    answers: cleanAnswers,
-    currentPage: cleanPage,
-    transitionPart: cleanTransition,
-    isCompleted: cleanCompleted,
-  };
-}
-
-function getProgressSnapshot(questions, totalPages) {
-  if (typeof window === 'undefined' || isStorageBlocked) {
-    return cachedSnapshot;
-  }
-
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      if (cachedRawStorage !== null) {
-        cachedRawStorage = null;
-        cachedSnapshot = INITIAL_PROGRESS_STATE;
-      }
-      return cachedSnapshot;
-    }
-    if (raw !== cachedRawStorage) {
-      cachedRawStorage = raw;
-      cachedSnapshot = sanitizeProgressState(
-        JSON.parse(raw),
-        questions,
-        totalPages
-      );
-    }
-    return cachedSnapshot;
-  } catch {
-    isStorageBlocked = true;
-    return cachedSnapshot;
-  }
-}
-
-function getServerProgressSnapshot() {
-  return INITIAL_PROGRESS_STATE;
-}
-
-function subscribeProgressStore(listener) {
-  storeListeners.add(listener);
-
-  const handleStorage = (event) => {
-    if (event.key === STORAGE_KEY) {
-      listener();
-    }
-  };
-
-  if (typeof window !== 'undefined') {
-    window.addEventListener('storage', handleStorage);
-  }
-
-  return () => {
-    storeListeners.delete(listener);
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('storage', handleStorage);
-    }
-  };
-}
-
-function updateProgressStore(updater, questions, totalPages) {
-  const prevState = getProgressSnapshot(questions, totalPages);
-  const nextState = sanitizeProgressState(
-    updater(prevState),
-    questions,
-    totalPages
-  );
-
-  cachedSnapshot = nextState;
-  try {
-    const serialized = JSON.stringify(nextState);
-    window.localStorage.setItem(STORAGE_KEY, serialized);
-    cachedRawStorage = serialized;
-  } catch {
-    // Abaikan jika storage browser diblokir; progres tetap tersimpan di memori sesi ini.
-    isStorageBlocked = true;
-  }
-
-  storeListeners.forEach((listener) => listener());
-}
-
-export default function InterestAssessmentView({ questions }) {
+export default function InterestAssessmentView({ questions, initialAnswers, sessionId, talentComplete }) {
   const router = useRouter();
   const pages = buildInterestPages(questions);
   const totalPages = pages.length;
-
-  const progress = useSyncExternalStore(
-    subscribeProgressStore,
-    () => getProgressSnapshot(questions, totalPages),
-    getServerProgressSnapshot
-  );
+  const [progress, setProgress] = useState(() => {
+    const firstMissing = pages.findIndex(({ questions: items }) =>
+      items.some(({ id }) => !Object.hasOwn(initialAnswers, id))
+    );
+    return {
+      answers: initialAnswers,
+      currentPage: Math.max(0, firstMissing),
+      transitionPart: null,
+      isCompleted: firstMissing === -1,
+    };
+  });
+  const { queueAnswer, flush, saveStatus, saveError } = useAssessmentSave(sessionId);
 
   const [isNavigatorOpen, setIsNavigatorOpen] = useState(false);
   const [isExitModalOpen, setIsExitModalOpen] = useState(false);
   const [isIncompleteModalOpen, setIsIncompleteModalOpen] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [saveStatus, setSaveStatus] = useState('saved');
-  const saveTimerRef = useRef(null);
+  const [submitError, setSubmitError] = useState('');
 
   const { answers, currentPage, transitionPart, isCompleted } = progress;
   const totalQuestions = questions.length;
@@ -239,101 +108,62 @@ export default function InterestAssessmentView({ questions }) {
     return () => window.removeEventListener('keydown', handleEscape);
   }, []);
 
-  useEffect(() => {
-    return () => {
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
-      }
-    };
-  }, []);
-
-  const triggerSaveFeedback = () => {
-    setSaveStatus('saving');
-    if (saveTimerRef.current) {
-      clearTimeout(saveTimerRef.current);
-    }
-    saveTimerRef.current = setTimeout(() => {
-      setSaveStatus('saved');
-    }, 350);
-  };
-
   const scrollToTopSmooth = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSelectAnswer = (questionId, choiceValue) => {
-    updateProgressStore(
-      (prev) => ({
-        ...prev,
-        answers: {
-          ...prev.answers,
-          [questionId]: choiceValue,
-        },
-      }),
-      questions,
-      totalPages
-    );
-    triggerSaveFeedback();
+    setProgress((prev) => ({
+      ...prev,
+      answers: {
+        ...prev.answers,
+        [questionId]: choiceValue,
+      },
+    }));
+    queueAnswer(questionId, choiceValue === INTEREST_CHOICE_OPTIONS.LIKE ? 1 : 0);
   };
 
   const handlePreviousPage = () => {
     if (isFirstPage) return;
-    updateProgressStore(
-      (prev) => ({
-        ...prev,
-        currentPage: Math.max(0, prev.currentPage - 1),
-        transitionPart: null,
-      }),
-      questions,
-      totalPages
-    );
+    setProgress((prev) => ({
+      ...prev,
+      currentPage: Math.max(0, prev.currentPage - 1),
+      transitionPart: null,
+    }));
     scrollToTopSmooth();
   };
 
-  const handleNextOrSubmit = () => {
+  const handleNextOrSubmit = async () => {
     if (isLastPage) {
       if (unansweredItems.length > 0) {
         setIsIncompleteModalOpen(true);
         return;
       }
 
-      // TODO: Kirim payload jawaban Tahap 2 ke endpoint backend (misal POST /api/assessments/interest/submit)
-      updateProgressStore(
-        (prev) => ({
-          ...prev,
-          isCompleted: true,
-          transitionPart: null,
-        }),
-        questions,
-        totalPages
-      );
-      triggerSaveFeedback();
+      if (!(await flush())) return;
+      setProgress((prev) => ({
+        ...prev,
+        isCompleted: true,
+        transitionPart: null,
+      }));
       scrollToTopSmooth();
       return;
     }
 
     if (isEndOfPart1Or2) {
-      updateProgressStore(
-        (prev) => ({
-          ...prev,
-          transitionPart: activePage.part,
-        }),
-        questions,
-        totalPages
-      );
+      setProgress((prev) => ({
+        ...prev,
+        transitionPart: activePage.part,
+      }));
       scrollToTopSmooth();
       return;
     }
 
-    updateProgressStore(
-      (prev) => ({
-        ...prev,
-        currentPage: Math.min(totalPages - 1, prev.currentPage + 1),
-        transitionPart: null,
-      }),
-      questions,
-      totalPages
-    );
+    setProgress((prev) => ({
+      ...prev,
+      currentPage: Math.min(totalPages - 1, prev.currentPage + 1),
+      transitionPart: null,
+    }));
     scrollToTopSmooth();
   };
 
@@ -342,15 +172,11 @@ export default function InterestAssessmentView({ questions }) {
     const nextPartPage = pages.find((p) => p.part === transitionPart + 1);
     if (!nextPartPage) return;
 
-    updateProgressStore(
-      (prev) => ({
-        ...prev,
-        currentPage: nextPartPage.pageIndex,
-        transitionPart: null,
-      }),
-      questions,
-      totalPages
-    );
+    setProgress((prev) => ({
+      ...prev,
+      currentPage: nextPartPage.pageIndex,
+      transitionPart: null,
+    }));
     scrollToTopSmooth();
   };
 
@@ -365,15 +191,11 @@ export default function InterestAssessmentView({ questions }) {
     }
     if (lastPageOfPart === -1) return;
 
-    updateProgressStore(
-      (prev) => ({
-        ...prev,
-        currentPage: lastPageOfPart,
-        transitionPart: null,
-      }),
-      questions,
-      totalPages
-    );
+    setProgress((prev) => ({
+      ...prev,
+      currentPage: lastPageOfPart,
+      transitionPart: null,
+    }));
     scrollToTopSmooth();
   };
 
@@ -381,16 +203,12 @@ export default function InterestAssessmentView({ questions }) {
     setIsNavigatorOpen(false);
     setIsIncompleteModalOpen(false);
 
-    updateProgressStore(
-      (prev) => ({
-        ...prev,
-        currentPage: targetPageIndex,
-        transitionPart: null,
-        isCompleted: false,
-      }),
-      questions,
-      totalPages
-    );
+    setProgress((prev) => ({
+      ...prev,
+      currentPage: targetPageIndex,
+      transitionPart: null,
+      isCompleted: false,
+    }));
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -425,13 +243,38 @@ export default function InterestAssessmentView({ questions }) {
     setIsExitModalOpen(true);
   };
 
-  const handleFinishAndAnalyze = () => {
-    setIsAnalyzing(true);
-  };
+  const handleFinishAndAnalyze = async () => {
+    if (isAnalyzing) return;
+    if (!talentComplete) {
+      setSubmitError('Selesaikan Tes Bakat sebelum mengirim asesmen.');
+      return;
+    }
 
-  if (isAnalyzing) {
-    return <AnalysisLoadingScreen />;
-  }
+    setSubmitError('');
+    setIsAnalyzing(true);
+    try {
+      if (!(await flush())) return;
+      await submitAssessment(sessionId);
+      router.replace('/siswa/hasil');
+    } catch (error) {
+      const code = error.response?.data?.error?.code;
+      if (error.response?.status === 401) {
+        clearAuthToken();
+        router.replace('/login');
+      } else if (code === 'ALREADY_SUBMITTED') {
+        router.replace('/siswa/hasil');
+      } else if (code === 'INCOMPLETE_ANSWERS') {
+        const missing = error.response.data.error.details;
+        setSubmitError(Array.isArray(missing)
+          ? `Jawaban belum lengkap. Nomor yang kosong: ${missing.join(', ')}.`
+          : 'Jawaban belum lengkap.');
+      } else {
+        setSubmitError(apiErrorMessage(error, 'Asesmen gagal dikirim. Coba lagi.'));
+      }
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-clip bg-[#FAFAFC]">
@@ -462,22 +305,26 @@ export default function InterestAssessmentView({ questions }) {
         )}
       >
         <div className="mx-auto w-full max-w-4xl px-4">
+          {saveError && (
+            <p role="alert" className="mb-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+              {saveError}{' '}
+              <button type="button" onClick={flush} className="font-semibold underline">Coba simpan lagi</button>
+            </p>
+          )}
+          {submitError && <p role="alert" className="mb-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{submitError}</p>}
           {isCompleted ? (
             <InterestCompletionCard
               answeredCount={answeredCount}
               totalQuestions={totalQuestions}
               partStats={partStats}
               onFinishAndAnalyze={handleFinishAndAnalyze}
+              isSubmitting={isAnalyzing}
               onReviewAnswers={() => {
-                updateProgressStore(
-                  (prev) => ({
-                    ...prev,
-                    isCompleted: false,
-                    currentPage: totalPages - 1,
-                  }),
-                  questions,
-                  totalPages
-                );
+                setProgress((prev) => ({
+                  ...prev,
+                  isCompleted: false,
+                  currentPage: totalPages - 1,
+                }));
                 scrollToTopSmooth();
               }}
             />
@@ -591,9 +438,9 @@ export default function InterestAssessmentView({ questions }) {
         answeredCount={answeredCount}
         totalQuestions={totalQuestions}
         onCancel={() => setIsExitModalOpen(false)}
-        onConfirmExit={() => {
+        onConfirmExit={async () => {
           setIsExitModalOpen(false);
-          router.push('/siswa/dashboard');
+          if (await flush()) router.push('/siswa/dashboard');
         }}
       />
 

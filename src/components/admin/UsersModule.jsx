@@ -16,6 +16,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
+import { ConsultantTableSkeleton } from '@/components/loading';
 import { getInitials } from '@/lib/consultantFormatters';
 import { cn } from '@/lib/utils';
 
@@ -570,19 +571,9 @@ export default function UsersModule({
 
         {/* Users Table */}
         <div className="relative overflow-x-auto">
-          {loading && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/70 backdrop-blur-[1px]">
-              <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#0A1931] shadow-sm">
-                <Loader2
-                  aria-hidden="true"
-                  className="size-4 animate-spin text-[#0055CC]"
-                />
-                Memuat daftar pengguna...
-              </div>
-            </div>
-          )}
-
-          {users.length > 0 ? (
+          {loading ? (
+            <ConsultantTableSkeleton rows={5} variant="users" />
+          ) : users.length > 0 ? (
             <table className="w-full min-w-[760px] text-left text-xs text-[#64748B]">
               <thead className="border-b border-slate-100 bg-slate-50/90 text-[11px] font-semibold tracking-wide text-[#64748B] uppercase">
                 <tr>
