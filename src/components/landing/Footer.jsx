@@ -36,23 +36,6 @@ function InstagramIcon({ className }) {
   );
 }
 
-function TikTokIcon({ className }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
-    </svg>
-  );
-}
-
 function LinkedInIcon({ className }) {
   return (
     <svg
@@ -73,11 +56,24 @@ function LinkedInIcon({ className }) {
 }
 
 const SOCIAL_LINKS = [
-  // TODO: Ganti href placeholder media sosial berikut ke akun resmi saat tersedia
-  { label: 'Instagram Sanedu', href: '#beranda', icon: InstagramIcon },
-  { label: 'TikTok Sanedu', href: '#beranda', icon: TikTokIcon },
-  { label: 'LinkedIn Sanedu', href: '#beranda', icon: LinkedInIcon },
-  { label: 'Email Sanedu', href: 'mailto:halo@sanedu.id', icon: Mail },
+  {
+    label: 'Instagram Sanedu',
+    href: 'https://www.instagram.com/saneedu/',
+    icon: InstagramIcon,
+    external: true,
+  },
+  {
+    label: 'LinkedIn Sanedu',
+    href: 'https://www.linkedin.com/company/sanedu/',
+    icon: LinkedInIcon,
+    external: true,
+  },
+  {
+    label: 'Email Sanedu',
+    href: 'mailto:halo@sanedu.id',
+    icon: Mail,
+    external: false,
+  },
 ];
 
 export default function Footer() {
@@ -121,14 +117,17 @@ export default function Footer() {
               {SOCIAL_LINKS.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <Link
+                  <a
                     key={item.label}
                     href={item.href}
                     aria-label={item.label}
-                    className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-all hover:border-[#0055CC] hover:bg-[#EBF3FF] hover:text-[#0055CC]"
+                    {...(item.external
+                      ? { target: '_blank', rel: 'noopener noreferrer' }
+                      : {})}
+                    className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-all hover:border-[#0055CC] hover:bg-[#EBF3FF] hover:text-[#0055CC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC]"
                   >
                     <Icon className="size-4" />
-                  </Link>
+                  </a>
                 );
               })}
             </div>

@@ -14,9 +14,14 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: 'Sanedu — Kenali Potensi Aslimu, Pilih Jurusan Tanpa Ragu',
+  title: 'Sanedu — Platform Asesmen Minat & Bakat',
   description:
-    'Tes minat dan bakat interaktif untuk siswa SMA/SMK berbasis AI dan teori Holland Code (RIASEC). Dapatkan grafik potensi hingga rekomendasi jurusan kuliah dalam hitungan detik.',
+    'Pemetaan bakat dan minat RIASEC serta rekomendasi jurusan kuliah.',
+  icons: {
+    icon: '/images/saneedu.png',
+    shortcut: '/images/saneedu.png',
+    apple: '/images/saneedu.png',
+  },
 };
 
 export default function RootLayout({ children }) {
