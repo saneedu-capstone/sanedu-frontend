@@ -3,6 +3,7 @@ import { API_BASE_URL, clearAuthToken, getAuthToken } from './axios';
 import {
   normalizeSessionDetail,
   normalizeSessionListItem,
+  normalizeUserRecord,
 } from './consultantFormatters';
 
 import {
@@ -984,26 +985,63 @@ export async function releaseSessionResult(sessionId) {
   };
 }
 
-export async function getUsers({
-  q = '',
-  role = 'all',
-  page = 1,
-  page_size = 8,
-} = {}) {
+export async function getUsers(
+  { q = '', role = 'all', page = 1, page_size = 8 } = {},
+  options = {}
+) {
+  const trimmedQ = typeof q === 'string' ? q.trim() : '';
+
   if (!USE_MOCK_API) {
-    return apiRequest('/users', {
-      params: { q, role, page, page_size },
+    const raw = await apiRequest('/users', {
+      params: {
+        q: trimmedQ || undefined,
+        role: role && role !== 'all' ? role : undefined,
+        page,
+        page_size,
+      },
+      signal: options.signal,
     });
+
+    const rawData = Array.isArray(raw?.data) ? raw.data : [];
+    const data = rawData.map(normalizeUserRecord).filter(Boolean);
+    const metaPageSize =
+      typeof raw?.meta?.page_size === 'number' && raw.meta.page_size > 0
+        ? raw.meta.page_size
+        : page_size;
+    const metaTotal =
+      typeof raw?.meta?.total === 'number' && Number.isFinite(raw.meta.total)
+        ? raw.meta.total
+        : data.length;
+    const metaTotalPages = Math.max(
+      1,
+      typeof raw?.meta?.total_pages === 'number' && raw.meta.total_pages > 0
+        ? raw.meta.total_pages
+        : Math.ceil(metaTotal / metaPageSize)
+    );
+    const metaPage =
+      typeof raw?.meta?.page === 'number' && raw.meta.page > 0
+        ? raw.meta.page
+        : page;
+
+    return {
+      data,
+      meta: {
+        page: metaPage,
+        page_size: metaPageSize,
+        total: metaTotal,
+        total_pages: metaTotalPages,
+      },
+    };
   }
 
   await delay(180);
-  const query = q.trim().toLowerCase();
+  const query = trimmedQ.toLowerCase();
 
   const filtered = mockUsersStore.filter((user) => {
     if (role !== 'all' && user.role !== role) return false;
     if (query) {
-      const matchName = user.full_name.toLowerCase().includes(query);
-      const matchEmail = user.email.toLowerCase().includes(query);
+      const matchName = (user.full_name || '').toLowerCase().includes(query);
+      const matchEmail = (user.email || '').toLowerCase().includes(query);
       const matchCode = (user.participant_code || '')
         .toLowerCase()
         .includes(query);
@@ -1016,7 +1054,10 @@ export async function getUsers({
   const totalPages = Math.max(1, Math.ceil(total / page_size));
   const safePage = Math.min(Math.max(1, page), totalPages);
   const startIndex = (safePage - 1) * page_size;
-  const data = filtered.slice(startIndex, startIndex + page_size);
+  const data = filtered
+    .slice(startIndex, startIndex + page_size)
+    .map(normalizeUserRecord)
+    .filter(Boolean);
 
   return {
     data: cloneData(data),
@@ -1029,24 +1070,105 @@ export async function getUsers({
   };
 }
 
-export async function createUser({ full_name, email, role, password }) {
-  if (!USE_MOCK_API) {
-    return apiRequest('/users', {
-      method: 'POST',
-      body: { full_name, email, role, password },
-    });
-  }
-
-  await delay(240);
-  const normalizedEmail = email.trim().toLowerCase();
-  if (!full_name?.trim() || !normalizedEmail || !password || password.length < 8) {
+export async function getUserById(userId, options = {}) {
+  const safeUserId = typeof userId === 'string' ? userId.trim() : '';
+  if (!safeUserId || safeUserId === 'undefined' || safeUserId === 'null') {
     throw new SaneduApiError({
       status: 400,
       code: 'INVALID_INPUT',
-      message: 'Nama, email, dan kata sandi (minimal 8 karakter) wajib valid.',
+      message: 'ID pengguna tidak valid.',
     });
   }
 
+  if (!USE_MOCK_API) {
+    const raw = await apiRequest(`/users/${encodeURIComponent(safeUserId)}`, {
+      signal: options.signal,
+    });
+    const normalized = normalizeUserRecord(raw);
+    if (!normalized) {
+      throw new SaneduApiError({
+        status: 500,
+        code: 'INVALID_RESPONSE',
+        message: 'Respons detail pengguna dari server tidak sesuai kontrak.',
+      });
+    }
+    return normalized;
+  }
+
+  await delay(140);
+  const found = mockUsersStore.find((item) => item.id === safeUserId);
+  if (!found) {
+    throw new SaneduApiError({
+      status: 404,
+      code: 'USER_NOT_FOUND',
+      message: SANEDU_ERROR_MESSAGES.USER_NOT_FOUND,
+    });
+  }
+  return normalizeUserRecord(cloneData(found));
+}
+
+export async function createUser({ full_name, email, role, password } = {}) {
+  const normalizedEmail =
+    typeof email === 'string' ? email.trim().toLowerCase() : '';
+  const trimmedFullName =
+    typeof full_name === 'string' ? full_name.trim() : '';
+  const safePassword = typeof password === 'string' ? password : '';
+
+  if (!normalizedEmail || normalizedEmail.length > 150) {
+    throw new SaneduApiError({
+      status: 422,
+      code: 'INVALID_INPUT',
+      message: 'Email wajib valid dan maksimal 150 karakter.',
+    });
+  }
+  if (safePassword.length < 8 || safePassword.length > 128) {
+    throw new SaneduApiError({
+      status: 422,
+      code: 'INVALID_INPUT',
+      message: 'Kata sandi harus terdiri dari 8 hingga 128 karakter.',
+    });
+  }
+  if (!['student', 'consultant'].includes(role)) {
+    throw new SaneduApiError({
+      status: 422,
+      code: 'INVALID_INPUT',
+      message: 'Peran pengguna harus student atau consultant.',
+    });
+  }
+  if (trimmedFullName.length > 150) {
+    throw new SaneduApiError({
+      status: 422,
+      code: 'INVALID_INPUT',
+      message: 'Nama lengkap maksimal 150 karakter.',
+    });
+  }
+
+  const body = {
+    email: normalizedEmail,
+    password: safePassword,
+    role,
+  };
+  if (trimmedFullName) {
+    body.full_name = trimmedFullName;
+  }
+
+  if (!USE_MOCK_API) {
+    const raw = await apiRequest('/users', {
+      method: 'POST',
+      body,
+    });
+    const normalized = normalizeUserRecord(raw);
+    if (!normalized) {
+      throw new SaneduApiError({
+        status: 500,
+        code: 'INVALID_RESPONSE',
+        message: 'Respons penambahan pengguna dari server tidak sesuai kontrak.',
+      });
+    }
+    return normalized;
+  }
+
+  await delay(240);
   const duplicate = mockUsersStore.some(
     (user) => user.email.toLowerCase() === normalizedEmail
   );
@@ -1059,57 +1181,115 @@ export async function createUser({ full_name, email, role, password }) {
   }
 
   mockSequenceCounter += 1;
+  const shouldHaveParticipant = role === 'student' || Boolean(trimmedFullName);
   const newUser = {
     id: `usr_${role === 'consultant' ? 'con' : 'stu'}_${mockSequenceCounter}`,
-    full_name: full_name.trim(),
+    full_name: shouldHaveParticipant
+      ? trimmedFullName || normalizedEmail.split('@')[0]
+      : null,
     email: normalizedEmail,
     role,
-    participant_code: role === 'student' ? generateMockParticipantCode() : null,
+    participant_code: shouldHaveParticipant
+      ? generateMockParticipantCode()
+      : null,
     created_at: new Date().toISOString(),
   };
 
   mockUsersStore = [newUser, ...mockUsersStore];
-  return cloneData(newUser);
+  return normalizeUserRecord(cloneData(newUser));
 }
 
-export async function updateUser(userId, { full_name, email, role, password }) {
+export async function updateUser(
+  userId,
+  { full_name, email, role, password } = {}
+) {
+  const safeUserId = typeof userId === 'string' ? userId.trim() : '';
+  if (!safeUserId || safeUserId === 'undefined' || safeUserId === 'null') {
+    throw new SaneduApiError({
+      status: 400,
+      code: 'INVALID_INPUT',
+      message: 'ID pengguna tidak valid.',
+    });
+  }
+
+  const body = {};
+
+  if (typeof email === 'string' && email.trim()) {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail.length > 150) {
+      throw new SaneduApiError({
+        status: 422,
+        code: 'INVALID_INPUT',
+        message: 'Email maksimal 150 karakter.',
+      });
+    }
+    body.email = normalizedEmail;
+  }
+
+  if (role !== undefined && role !== null && role !== '') {
+    if (!['student', 'consultant'].includes(role)) {
+      throw new SaneduApiError({
+        status: 422,
+        code: 'INVALID_INPUT',
+        message: 'Peran pengguna harus student atau consultant.',
+      });
+    }
+    body.role = role;
+  }
+
+  if (typeof password === 'string' && password.length > 0) {
+    if (password.length < 8 || password.length > 128) {
+      throw new SaneduApiError({
+        status: 422,
+        code: 'INVALID_INPUT',
+        message: 'Kata sandi baru harus terdiri dari 8 hingga 128 karakter.',
+      });
+    }
+    body.password = password;
+  }
+
+  if (typeof full_name === 'string' && full_name.trim()) {
+    const trimmedName = full_name.trim();
+    if (trimmedName.length > 150) {
+      throw new SaneduApiError({
+        status: 422,
+        code: 'INVALID_INPUT',
+        message: 'Nama lengkap maksimal 150 karakter.',
+      });
+    }
+    body.full_name = trimmedName;
+  }
+
   if (!USE_MOCK_API) {
-    const body = { full_name, email, role };
-    if (password) body.password = password;
-    return apiRequest(`/users/${userId}`, {
+    const raw = await apiRequest(`/users/${encodeURIComponent(safeUserId)}`, {
       method: 'PATCH',
       body,
     });
+    const normalized = normalizeUserRecord(raw);
+    if (!normalized) {
+      throw new SaneduApiError({
+        status: 500,
+        code: 'INVALID_RESPONSE',
+        message: 'Respons pembaruan pengguna dari server tidak sesuai kontrak.',
+      });
+    }
+    return normalized;
   }
 
   await delay(220);
-  const index = mockUsersStore.findIndex((item) => item.id === userId);
+  const index = mockUsersStore.findIndex((item) => item.id === safeUserId);
   if (index === -1) {
     throw new SaneduApiError({
       status: 404,
-      code: 'NOT_FOUND',
-      message: 'Pengguna tidak ditemukan.',
+      code: 'USER_NOT_FOUND',
+      message: SANEDU_ERROR_MESSAGES.USER_NOT_FOUND,
     });
   }
 
-  const normalizedEmail = email.trim().toLowerCase();
-  if (!full_name?.trim() || !normalizedEmail) {
-    throw new SaneduApiError({
-      status: 400,
-      code: 'INVALID_INPUT',
-      message: 'Nama lengkap dan email wajib diisi.',
-    });
-  }
-  if (password && password.length < 8) {
-    throw new SaneduApiError({
-      status: 400,
-      code: 'INVALID_INPUT',
-      message: 'Kata sandi baru minimal 8 karakter.',
-    });
-  }
-
+  const current = mockUsersStore[index];
+  const nextEmail = body.email || current.email;
   const duplicate = mockUsersStore.some(
-    (user) => user.id !== userId && user.email.toLowerCase() === normalizedEmail
+    (user) => user.id !== safeUserId && user.email.toLowerCase() === nextEmail
   );
   if (duplicate) {
     throw new SaneduApiError({
@@ -1119,39 +1299,53 @@ export async function updateUser(userId, { full_name, email, role, password }) {
     });
   }
 
-  const current = mockUsersStore[index];
+  const nextRole = body.role || current.role;
+  const nextFullName = body.full_name ?? current.full_name;
   const updated = {
     ...current,
-    full_name: full_name.trim(),
-    email: normalizedEmail,
-    role,
+    full_name: nextFullName,
+    email: nextEmail,
+    role: nextRole,
     participant_code:
-      role === 'student'
-        ? current.participant_code || generateMockParticipantCode()
-        : null,
+      body.full_name && !current.participant_code
+        ? generateMockParticipantCode()
+        : current.participant_code,
   };
 
   mockUsersStore[index] = updated;
-  return cloneData(updated);
+  return normalizeUserRecord(cloneData(updated));
 }
 
 export async function deleteUser(userId) {
+  const safeUserId = typeof userId === 'string' ? userId.trim() : '';
+  if (!safeUserId || safeUserId === 'undefined' || safeUserId === 'null') {
+    throw new SaneduApiError({
+      status: 400,
+      code: 'INVALID_INPUT',
+      message: 'ID pengguna tidak valid.',
+    });
+  }
+
   if (!USE_MOCK_API) {
-    return apiRequest(`/users/${userId}`, {
+    const res = await apiRequest(`/users/${encodeURIComponent(safeUserId)}`, {
       method: 'DELETE',
     });
+    return {
+      deleted: Boolean(res?.deleted ?? true),
+      id: typeof res?.id === 'string' && res.id.trim() ? res.id.trim() : safeUserId,
+    };
   }
 
   await delay(200);
-  const exists = mockUsersStore.some((item) => item.id === userId);
+  const exists = mockUsersStore.some((item) => item.id === safeUserId);
   if (!exists) {
     throw new SaneduApiError({
       status: 404,
-      code: 'NOT_FOUND',
-      message: 'Pengguna tidak ditemukan.',
+      code: 'USER_NOT_FOUND',
+      message: SANEDU_ERROR_MESSAGES.USER_NOT_FOUND,
     });
   }
 
-  mockUsersStore = mockUsersStore.filter((item) => item.id !== userId);
-  return { deleted: true, id: userId };
+  mockUsersStore = mockUsersStore.filter((item) => item.id !== safeUserId);
+  return { deleted: true, id: safeUserId };
 }

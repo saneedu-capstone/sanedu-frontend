@@ -68,8 +68,8 @@ export default function DashboardNavbar({
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-        {/* Kiri: Logo + Brand + Badge AI + Subteks */}
+      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        {/* Kiri: Logo + Brand + Subteks */}
         <Link
           href={dashboardHref}
           className="group inline-flex min-w-0 shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0055CC]"
@@ -83,14 +83,9 @@ export default function DashboardNavbar({
             className="size-8 shrink-0 object-contain transition-transform duration-200 group-hover:scale-105 sm:size-9"
           />
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-lg leading-none font-bold tracking-tight text-[#0A1931]">
-                Sanedu
-              </span>
-              <span className="inline-flex items-center rounded-full border border-[#0055CC]/15 bg-[#EBF3FF] px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#0055CC]">
-                AI
-              </span>
-            </div>
+            <span className="block text-lg leading-none font-bold tracking-tight text-[#0A1931]">
+              Sanedu
+            </span>
             <p className="mt-0.5 hidden text-[11px] leading-none font-medium text-[#64748B] sm:block">
               Portal Tes Minat Bakat Siswa
             </p>

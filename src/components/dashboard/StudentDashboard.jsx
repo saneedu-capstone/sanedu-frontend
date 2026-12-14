@@ -2,9 +2,15 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, CheckCircle2, LogOut, ShieldCheck, X } from 'lucide-react';
+import { ArrowRight, LogOut, ShieldCheck, X } from 'lucide-react';
 import { clearAuthToken } from '@/lib/axios';
-import { getQuestions, getStudentResult, openAssessment, TALENT_COUNT } from '@/lib/studentApi';
+import {
+  INTEREST_COUNT,
+  TALENT_COUNT,
+  getQuestions,
+  getStudentResult,
+  openAssessment,
+} from '@/lib/studentApi';
 import { StudentDashboardSkeleton } from '@/components/loading';
 import StudentData from './StudentData';
 import AssessmentHistoryView from './AssessmentHistoryView';
@@ -12,22 +18,54 @@ import AssessmentRoadmap from './AssessmentRoadmap';
 import DashboardFooter from './DashboardFooter';
 import DashboardHeader from './DashboardHeader';
 import DashboardNavbar from './DashboardNavbar';
-import DashboardSidebar from './DashboardSidebar';
 import ProfileAccountModal from './ProfileAccountModal';
+
+const TOTAL_ASSESSMENT_QUESTIONS = TALENT_COUNT + INTEREST_COUNT;
 
 async function loadDashboard(signal) {
   const result = await getStudentResult(signal);
-  if (!result) return { stage1Done: false, stage2Done: false, submitted: false, released: false };
-  if (result.released) return { stage1Done: true, stage2Done: true, submitted: true, released: true };
+  if (!result) {
+    return {
+      status: 'in_progress',
+      answeredCount: 0,
+      totalQuestions: TOTAL_ASSESSMENT_QUESTIONS,
+      stage1Done: false,
+      stage2Done: false,
+      submitted: false,
+      released: false,
+    };
+  }
+  if (result.released) {
+    return {
+      status: 'reviewed',
+      answeredCount: TOTAL_ASSESSMENT_QUESTIONS,
+      totalQuestions: TOTAL_ASSESSMENT_QUESTIONS,
+      stage1Done: true,
+      stage2Done: true,
+      submitted: true,
+      released: true,
+    };
+  }
 
   const session = await openAssessment(signal);
   if (session.status !== 'in_progress') {
-    return { stage1Done: true, stage2Done: true, submitted: true, released: false };
+    return {
+      status: session.status,
+      answeredCount: TOTAL_ASSESSMENT_QUESTIONS,
+      totalQuestions: TOTAL_ASSESSMENT_QUESTIONS,
+      stage1Done: true,
+      stage2Done: true,
+      submitted: true,
+      released: false,
+    };
   }
 
   const questions = await getQuestions(signal);
   const savedIds = new Set(session.answers.map(({ question_id }) => question_id));
   return {
+    status: 'in_progress',
+    answeredCount: savedIds.size,
+    totalQuestions: questions.length || TOTAL_ASSESSMENT_QUESTIONS,
     stage1Done: questions.slice(0, TALENT_COUNT).every(({ id }) => savedIds.has(id)),
     stage2Done: questions.slice(TALENT_COUNT).every(({ id }) => savedIds.has(id)),
     submitted: false,
@@ -36,15 +74,20 @@ async function loadDashboard(signal) {
 }
 
 const INFO_DIALOG_CONTENT = {
+  panduan: {
+    title: 'Panduan Asesmen Sanedu',
+    badge: 'Panduan Asesmen',
+    body: 'Kerjakan Tahap 01 (Tes Bakat) dan Tahap 02 (Tes Minat) secara jujur sesuai kondisi dirimu saat ini. Jawaban tersimpan otomatis sehingga kamu dapat melanjutkannya kapan saja hingga seluruh pernyataan selesai dikirim.',
+  },
   privasi: {
     title: 'Kebijakan Privasi Siswa',
     badge: 'Keamanan Data',
-    body: 'Seluruh jawaban asesmen dan data akunmu dienkripsi dan hanya digunakan oleh engine AI Sanedu untuk memetakan minat, bakat, serta rekomendasi jurusan SMA/SMK. Data siswa tidak dibagikan ke pihak ketiga tanpa persetujuan.',
+    body: 'Seluruh jawaban asesmen dan data akunmu dienkripsi dan hanya digunakan oleh sistem Sanedu untuk memetakan minat, bakat, serta rekomendasi jurusan. Data siswa tidak dibagikan ke pihak ketiga tanpa persetujuan.',
   },
   bantuan: {
     title: 'Pusat Bantuan Siswa',
     badge: 'Dukungan Sanedu',
-    body: 'Jika mengalami kendala teknis saat mengerjakan tes atau ingin berkonsultasi mengenai hasil pemetaan, hubungi tim dukungan kami melalui halo@sanedu.id atau wali/guru BK sekolahmu.',
+    body: 'Jika mengalami kendala teknis saat mengerjakan asesmen atau ingin berkonsultasi mengenai hasil pemetaan, hubungi tim dukungan kami melalui halo@sanedu.id atau konsultan Sanedu.',
   },
 };
 
@@ -87,9 +130,9 @@ function StudentDashboard({
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
   const [infoDialogKey, setInfoDialogKey] = useState(null);
-  const [launchNotice, setLaunchNotice] = useState(null);
 
-  const { stage1Done, stage2Done, submitted, released } = assessmentProgress;
+  const { status, stage1Done, stage2Done, submitted, released } =
+    assessmentProgress;
   const resolvedSteps = useMemo(() => {
     return assessmentSteps
       .filter((step) => step.stepNumber === 1 || step.stepNumber === 2)
@@ -138,7 +181,6 @@ function StudentDashboard({
 
   const handleStartStep = (step) => {
     if (step.stepNumber !== 1 && step.stepNumber !== 2) return;
-    setLaunchNotice(null);
     setSelectedStep(step);
   };
 
@@ -164,16 +206,6 @@ function StudentDashboard({
   };
 
   const handleFooterInfoClick = (event, linkId) => {
-    if (linkId === 'panduan') {
-      event.preventDefault();
-      setActiveTab('beranda');
-      requestAnimationFrame(() => {
-        const guideElement = document.getElementById('panduan-singkat');
-        guideElement?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-      return;
-    }
-
     if (INFO_DIALOG_CONTENT[linkId]) {
       event.preventDefault();
       setInfoDialogKey(linkId);
@@ -206,44 +238,22 @@ function StudentDashboard({
         dashboardHref={dashboardHref}
       />
 
-      <main className="relative z-10 flex-1 py-8 sm:py-10">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          {launchNotice && (
-            <div
-              role="status"
-              className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-[#0055CC]/20 bg-[#EBF3FF] px-4 py-3 text-xs font-medium text-[#0A1931] sm:text-sm"
-            >
-              <div className="flex items-center gap-2.5">
-                <CheckCircle2 className="size-4 shrink-0 text-[#0055CC]" />
-                <span>{launchNotice}</span>
-              </div>
-              <button
-                type="button"
-                aria-label="Tutup notifikasi"
-                onClick={() => setLaunchNotice(null)}
-                className="cursor-pointer rounded-md p-1 text-[#64748B] transition-colors hover:bg-white/70 hover:text-[#0A1931]"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-          )}
-
+      <main className="relative z-10 flex-1">
+        <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
           {activeTab === 'beranda' ? (
             <>
               <DashboardHeader
                 studentProfile={profile}
-                assessmentSteps={resolvedSteps}
+                assessmentProgress={assessmentProgress}
               />
 
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <AssessmentRoadmap
-                  assessmentSteps={resolvedSteps}
-                  submitted={submitted}
-                  released={released}
-                  onStartStep={handleStartStep}
-                />
-                <DashboardSidebar />
-              </div>
+              <AssessmentRoadmap
+                assessmentSteps={resolvedSteps}
+                status={status}
+                submitted={submitted}
+                released={released}
+                onStartStep={handleStartStep}
+              />
             </>
           ) : (
             <AssessmentHistoryView
@@ -261,6 +271,7 @@ function StudentDashboard({
 
       <DashboardFooter
         dashboardHref={dashboardHref}
+        containerClassName="max-w-5xl"
         onInfoLinkClick={handleFooterInfoClick}
       />
 
@@ -433,6 +444,7 @@ export default function StudentDashboardPageContent(props) {
           profile={{
             id: account.user_id,
             name: account.participant?.full_name || account.email,
+            participantCode: account.participant?.participant_code || '',
             email: account.email,
             role: 'Siswa',
           }}

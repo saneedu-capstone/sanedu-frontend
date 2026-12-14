@@ -5,14 +5,14 @@ const assessmentSteps = [
     id: 'tes-bakat',
     stepNumber: 1,
     badgeLabel: 'Tahap 01',
-    title: 'Tahap 1: Tes Bakat',
-    confirmationTitle: 'Mulai Tahap 1: Tes Bakat?',
+    title: 'Tahap 01: Tes Bakat',
+    confirmationTitle: 'Mulai Tahap 01: Tes Bakat?',
     confirmationSummary:
       '27 pernyataan • Skala 1–5 • Progres tersimpan otomatis.',
     status: 'active',
     statusLabel: 'Siap Dikerjakan',
-    metaItems: ['27 Pernyataan', 'Skala 1–5', '±20 Menit'],
-    metaSummary: '27 Pernyataan • Skala 1–5',
+    metaItems: ['27 pernyataan', 'Skala 1–5'],
+    metaSummary: '27 pernyataan • Skala 1–5',
     description:
       'Beri skala 1–5 (Sangat Tidak Setuju hingga Sangat Setuju) pada kebiasaan dan gaya belajarmu.',
     ctaLabel: 'Mulai Tes Bakat',
@@ -23,14 +23,14 @@ const assessmentSteps = [
     id: 'tes-minat',
     stepNumber: 2,
     badgeLabel: 'Tahap 02',
-    title: 'Tahap 2: Tes Minat',
-    confirmationTitle: 'Mulai Tahap 2: Tes Minat?',
+    title: 'Tahap 02: Tes Minat',
+    confirmationTitle: 'Mulai Tahap 02: Tes Minat?',
     confirmationSummary:
-      '210 pernyataan singkat • Suka / Tidak Suka • Progres tersimpan otomatis.',
+      '210 pernyataan • Suka / Tidak Suka • Progres tersimpan otomatis.',
     status: 'available',
     statusLabel: 'Siap Dikerjakan',
-    metaItems: ['210 Pernyataan', 'Suka / Tidak Suka'],
-    metaSummary: '210 Pernyataan • Suka / Tidak Suka',
+    metaItems: ['210 pernyataan', 'Suka / Tidak Suka'],
+    metaSummary: '210 pernyataan • Suka / Tidak Suka',
     description:
       'Pilih cepat Suka atau Tidak Suka untuk berbagai aktivitas, kemampuan, dan profesi impian.',
     ctaLabel: 'Mulai Tes Minat',
@@ -42,7 +42,7 @@ const assessmentSteps = [
 export const metadata = {
   title: 'Beranda Tes — Dashboard Siswa Sanedu',
   description:
-    'Portal tes minat dan bakat untuk siswa SMA/SMK di platform Sanedu.',
+    'Portal asesmen pemetaan minat dan bakat siswa di platform Sanedu.',
 };
 
 export default function StudentDashboardPage() {

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { AlertCircle, LogOut, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { FullPageLoader } from '@/components/loading';
+import { resolveUserDisplayName } from '@/lib/consultantFormatters';
 import {
   SaneduApiError,
   USE_MOCK_API,
@@ -16,6 +17,7 @@ import {
   getAdminSessionsKpiSummary,
   getAuthMe,
   getAuthToken,
+  getUserById,
   getUsers,
   notifyApiError,
   regenerateSessionAi,
@@ -123,6 +125,10 @@ export default function AdminDashboard({
   const regeneratingRef = useRef(false);
   const savingReviewRef = useRef(false);
   const releasingRef = useRef(false);
+  const usersAbortRef = useRef(null);
+  const usersRequestIdRef = useRef(0);
+  const userFiltersRef = useRef(DEFAULT_USER_FILTERS);
+  const deletingUserRef = useRef(false);
 
   // Module 2: Kelola Pengguna
   const [userFilters, setUserFilters] = useState(DEFAULT_USER_FILTERS);
@@ -301,21 +307,32 @@ export default function AdminDashboard({
   }, []);
 
   const fetchUsers = useCallback(async (nextFilters) => {
+    usersAbortRef.current?.abort();
+    const controller = new AbortController();
+    usersAbortRef.current = controller;
+    const requestId = ++usersRequestIdRef.current;
+
     setLoadingUsers(true);
     setUsersError(null);
     try {
-      const res = await getUsers(nextFilters);
+      const res = await getUsers(nextFilters, { signal: controller.signal });
+      if (controller.signal.aborted || requestId !== usersRequestIdRef.current) {
+        return;
+      }
       setUsers(res.data || []);
       if (res.meta) {
         setUsersMeta(res.meta);
       }
     } catch (error) {
-      if (error?.name === 'AbortError') return;
+      if (controller.signal.aborted || error?.name === 'AbortError') return;
+      if (requestId !== usersRequestIdRef.current) return;
       setUsers([]);
       setUsersError(error?.message || 'Gagal memuat daftar pengguna.');
       notifyApiError(error, 'Gagal memuat daftar pengguna.');
     } finally {
-      setLoadingUsers(false);
+      if (!controller.signal.aborted && requestId === usersRequestIdRef.current) {
+        setLoadingUsers(false);
+      }
     }
   }, []);
 
@@ -349,12 +366,17 @@ export default function AdminDashboard({
     sessionFiltersRef.current = sessionFilters;
   }, [sessionFilters]);
 
-  // Bersihkan request detail saat unmount
+  useEffect(() => {
+    userFiltersRef.current = userFilters;
+  }, [userFilters]);
+
+  // Bersihkan request detail & users saat unmount
   useEffect(() => {
     return () => {
       drawerOpenRef.current = false;
       activeSessionIdRef.current = null;
       detailAbortRef.current?.abort();
+      usersAbortRef.current?.abort();
     };
   }, []);
 
@@ -484,10 +506,14 @@ export default function AdminDashboard({
     if (authStatus !== 'authenticated' || activeModule !== 'users') {
       return undefined;
     }
+    const debounceMs = userFilters.q ? 280 : 120;
     const timer = setTimeout(() => {
       fetchUsers(userFilters);
-    }, 150);
-    return () => clearTimeout(timer);
+    }, debounceMs);
+    return () => {
+      clearTimeout(timer);
+      usersAbortRef.current?.abort();
+    };
   }, [authStatus, activeModule, userFilters, fetchUsers]);
 
   // Tutup mobile drawer dengan Escape
@@ -799,11 +825,23 @@ export default function AdminDashboard({
     }
   };
 
+  const handleFetchUserDetail = useCallback(async (userId, signal) => {
+    return getUserById(userId, { signal });
+  }, []);
+
   const handleCreateUser = async (payload) => {
     try {
       const created = await createUser(payload);
-      toast.success(`Akun ${created.full_name} berhasil ditambahkan.`);
-      await fetchUsers({ ...userFilters, page: 1 });
+      toast.success(
+        `Akun ${resolveUserDisplayName(created)} berhasil ditambahkan.`
+      );
+      const current = userFiltersRef.current;
+      if (current.page !== 1) {
+        setUserFilters((prev) => ({ ...prev, page: 1 }));
+      } else {
+        await fetchUsers({ ...current, page: 1 });
+      }
+      return created;
     } catch (error) {
       notifyApiError(error, 'Gagal menambahkan pengguna baru.');
       throw error;
@@ -813,8 +851,11 @@ export default function AdminDashboard({
   const handleUpdateUser = async (userId, payload) => {
     try {
       const updated = await updateUser(userId, payload);
-      toast.success(`Data ${updated.full_name} berhasil diperbarui.`);
-      await fetchUsers(userFilters);
+      toast.success(
+        `Data ${resolveUserDisplayName(updated)} berhasil diperbarui.`
+      );
+      await fetchUsers(userFiltersRef.current);
+      return updated;
     } catch (error) {
       notifyApiError(error, 'Gagal memperbarui data pengguna.');
       throw error;
@@ -822,12 +863,22 @@ export default function AdminDashboard({
   };
 
   const handleDeleteUser = async (userId) => {
+    if (deletingUserRef.current || !userId) return;
+    deletingUserRef.current = true;
     try {
       await deleteUser(userId);
       toast.success('Akun pengguna berhasil dihapus.');
-      await fetchUsers(userFilters);
+      const current = userFiltersRef.current;
+      if (users.length <= 1 && current.page > 1) {
+        setUserFilters((prev) => ({ ...prev, page: prev.page - 1 }));
+      } else {
+        await fetchUsers(current);
+      }
     } catch (error) {
       notifyApiError(error, 'Gagal menghapus akun pengguna.');
+      throw error;
+    } finally {
+      deletingUserRef.current = false;
     }
   };
 
@@ -942,43 +993,22 @@ export default function AdminDashboard({
               onOpenDetail={handleOpenSessionDetail}
             />
           ) : (
-            <>
-              {usersError && !loadingUsers && (
-                <div
-                  role="alert"
-                  className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 sm:text-sm"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <AlertCircle
-                      aria-hidden="true"
-                      className="size-4 shrink-0 text-rose-600"
-                    />
-                    <span>{usersError}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => fetchUsers(userFilters)}
-                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100/60"
-                  >
-                    <RefreshCw aria-hidden="true" className="size-3.5" />
-                    <span>Muat Ulang</span>
-                  </button>
-                </div>
-              )}
-              <UsersModule
-                users={users}
-                meta={usersMeta}
-                loading={loadingUsers}
-                filters={userFilters}
-                onFiltersChange={setUserFilters}
-                onPageChange={(nextPage) =>
-                  setUserFilters((prev) => ({ ...prev, page: nextPage }))
-                }
-                onCreateUser={handleCreateUser}
-                onUpdateUser={handleUpdateUser}
-                onDeleteUser={handleDeleteUser}
-              />
-            </>
+            <UsersModule
+              users={users}
+              meta={usersMeta}
+              loading={loadingUsers}
+              error={usersError}
+              filters={userFilters}
+              onFiltersChange={setUserFilters}
+              onRetry={() => fetchUsers(userFilters)}
+              onPageChange={(nextPage) =>
+                setUserFilters((prev) => ({ ...prev, page: nextPage }))
+              }
+              onFetchUserDetail={handleFetchUserDetail}
+              onCreateUser={handleCreateUser}
+              onUpdateUser={handleUpdateUser}
+              onDeleteUser={handleDeleteUser}
+            />
           )}
         </main>
       </div>

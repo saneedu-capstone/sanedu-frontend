@@ -69,6 +69,54 @@ export function resolveConsultantDisplayName(user) {
   return 'Konsultan Sanedu';
 }
 
+/**
+ * Mengembalikan nama tampilan pengguna untuk modul Kelola Pengguna:
+ * menggunakan full_name jika tersedia, atau fallback ke email saat full_name null/kosong.
+ */
+export function resolveUserDisplayName(user) {
+  const directName =
+    typeof user?.full_name === 'string' ? user.full_name.trim() : '';
+  if (directName) return directName;
+
+  const email = typeof user?.email === 'string' ? user.email.trim() : '';
+  if (email) return email;
+
+  return 'Pengguna Tanpa Nama';
+}
+
+export function getUserAvatarInitials(user) {
+  const directName =
+    typeof user?.full_name === 'string' ? user.full_name.trim() : '';
+  if (directName) return getInitials(directName);
+
+  const emailFallback = getFallbackNameFromEmail(user?.email);
+  if (emailFallback) return getInitials(emailFallback);
+
+  return getInitials(user?.email);
+}
+
+export function normalizeUserRecord(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+
+  const id =
+    typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : null;
+  if (!id) return null;
+
+  return {
+    id,
+    email: typeof raw.email === 'string' ? raw.email.trim() : '',
+    role: raw.role === 'consultant' ? 'consultant' : 'student',
+    participant_code:
+      typeof raw.participant_code === 'string' && raw.participant_code.trim()
+        ? raw.participant_code.trim()
+        : null,
+    full_name:
+      typeof raw.full_name === 'string' && raw.full_name.trim()
+        ? raw.full_name.trim()
+        : null,
+  };
+}
+
 export function computeScorePercentage(score, maxScore) {
   const numScore = Number(score);
   const numMax = Number(maxScore);

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
 const FOOTER_LINKS = [
-  { id: 'panduan', label: 'Panduan Asesmen', href: '#panduan-singkat' },
+  { id: 'panduan', label: 'Panduan Asesmen', href: '#panduan-asesmen' },
   {
     id: 'privasi',
     label: 'Kebijakan Privasi Siswa',
@@ -15,6 +15,7 @@ const FOOTER_LINKS = [
 export default function DashboardFooter({
   dashboardHref = '/siswa/dashboard',
   onInfoLinkClick,
+  containerClassName = 'max-w-6xl',
   className,
 }) {
   return (
@@ -24,7 +25,12 @@ export default function DashboardFooter({
         className
       )}
     >
-      <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 sm:flex-row sm:items-center sm:px-6 lg:px-8">
+      <div
+        className={cn(
+          'mx-auto flex flex-col items-start justify-between gap-4 px-4 sm:flex-row sm:items-center sm:px-6 lg:px-8',
+          containerClassName
+        )}
+      >
         {/* Kiri: Logo kecil + Sanedu + Copyright */}
         <div className="flex flex-wrap items-center gap-2.5">
           <Link

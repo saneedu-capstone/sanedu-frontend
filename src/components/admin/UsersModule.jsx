@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
@@ -10,6 +11,7 @@ import {
   Loader2,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   SearchX,
   Trash2,
@@ -17,7 +19,11 @@ import {
   X,
 } from 'lucide-react';
 import { ConsultantTableSkeleton } from '@/components/loading';
-import { getInitials } from '@/lib/consultantFormatters';
+import {
+  getUserAvatarInitials,
+  resolveUserDisplayName,
+} from '@/lib/consultantFormatters';
+import { SaneduApiError, formatApiErrorDetails } from '@/lib/saneduApi';
 import { cn } from '@/lib/utils';
 
 const ROLE_FILTERS = [
@@ -28,11 +34,39 @@ const ROLE_FILTERS = [
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+function formatDeleteErrorMessage(error) {
+  if (error instanceof SaneduApiError) {
+    if (error.status === 422 || error.code === 'INVALID_INPUT') {
+      return 'Akun pengguna ini tidak dapat dihapus karena masih memiliki data terkait (sesi asesmen atau tinjauan konsultan).';
+    }
+    if (error.status === 404 || error.code === 'USER_NOT_FOUND') {
+      return 'Akun pengguna tidak ditemukan atau sudah dihapus sebelumnya.';
+    }
+    return error.message || 'Gagal menghapus akun pengguna.';
+  }
+  return error?.message || 'Gagal menghapus akun pengguna.';
+}
+
+function formatFormErrorMessage(error, fallback) {
+  if (error instanceof SaneduApiError) {
+    const detail = formatApiErrorDetails(error.details);
+    if (detail) {
+      return `${error.message || fallback} (${detail})`;
+    }
+    return error.message || fallback;
+  }
+  return error?.message || fallback;
+}
+
 function UserFormModal({
   mode,
   initialUser,
+  loadingDetail = false,
+  detailError = '',
+  detailErrorCode = null,
   isSubmitting,
   serverError,
+  onRetryDetail,
   onClose,
   onSubmit,
 }) {
@@ -45,6 +79,7 @@ function UserFormModal({
     password: '',
   }));
   const [errors, setErrors] = useState({});
+  const [noChangesNotice, setNoChangesNotice] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
@@ -57,24 +92,36 @@ function UserFormModal({
 
   const validate = () => {
     const nextErrors = {};
-    if (!formData.full_name.trim()) {
-      nextErrors.full_name = 'Nama lengkap wajib diisi.';
+    const trimmedName = formData.full_name.trim();
+    const trimmedEmail = formData.email.trim();
+
+    if (formData.role === 'student' && !trimmedName) {
+      nextErrors.full_name = 'Nama lengkap wajib diisi untuk akun siswa.';
+    } else if (trimmedName.length > 150) {
+      nextErrors.full_name = 'Nama lengkap maksimal 150 karakter.';
     }
-    const email = formData.email.trim();
-    if (!email) {
+
+    if (!trimmedEmail) {
       nextErrors.email = 'Email wajib diisi.';
-    } else if (!EMAIL_REGEX.test(email)) {
-      nextErrors.email = 'Format email tidak valid.';
+    } else if (trimmedEmail.length > 150 || !EMAIL_REGEX.test(trimmedEmail)) {
+      nextErrors.email = 'Format email tidak valid (maks. 150 karakter).';
+    }
+
+    if (!['student', 'consultant'].includes(formData.role)) {
+      nextErrors.role = 'Peran pengguna harus student atau consultant.';
     }
 
     if (!isEdit) {
       if (!formData.password) {
         nextErrors.password = 'Kata sandi wajib diisi.';
-      } else if (formData.password.length < 8) {
-        nextErrors.password = 'Kata sandi minimal 8 karakter.';
+      } else if (formData.password.length < 8 || formData.password.length > 128) {
+        nextErrors.password = 'Kata sandi harus 8–128 karakter.';
       }
-    } else if (formData.password && formData.password.length < 8) {
-      nextErrors.password = 'Kata sandi baru minimal 8 karakter.';
+    } else if (
+      formData.password &&
+      (formData.password.length < 8 || formData.password.length > 128)
+    ) {
+      nextErrors.password = 'Kata sandi baru harus 8–128 karakter.';
     }
 
     setErrors(nextErrors);
@@ -83,15 +130,48 @@ function UserFormModal({
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || loadingDetail || detailError) return;
+    setNoChangesNotice('');
     if (!validate()) return;
 
-    await onSubmit({
-      full_name: formData.full_name.trim(),
-      email: formData.email.trim(),
-      role: formData.role,
-      password: formData.password || undefined,
-    });
+    const trimmedName = formData.full_name.trim();
+    const trimmedEmail = formData.email.trim().toLowerCase();
+
+    if (!isEdit) {
+      const createPayload = {
+        email: trimmedEmail,
+        password: formData.password,
+        role: formData.role,
+      };
+      if (trimmedName) {
+        createPayload.full_name = trimmedName;
+      }
+      await onSubmit(createPayload);
+      return;
+    }
+
+    // Mode Edit (PATCH /users/:id): hanya kirim field yang benar-benar berubah & tidak null/kosong
+    const patchPayload = {};
+    if (trimmedEmail !== (initialUser?.email || '').trim().toLowerCase()) {
+      patchPayload.email = trimmedEmail;
+    }
+    if (formData.role !== initialUser?.role) {
+      patchPayload.role = formData.role;
+    }
+    if (formData.password) {
+      patchPayload.password = formData.password;
+    }
+    const previousName = (initialUser?.full_name || '').trim();
+    if (trimmedName && trimmedName !== previousName) {
+      patchPayload.full_name = trimmedName;
+    }
+
+    if (Object.keys(patchPayload).length === 0) {
+      setNoChangesNotice('Belum ada perubahan data untuk disimpan.');
+      return;
+    }
+
+    await onSubmit(patchPayload);
   };
 
   return (
@@ -141,204 +221,312 @@ function UserFormModal({
           </button>
         </div>
 
-        {serverError && (
+        {loadingDetail ? (
           <div
-            role="alert"
-            className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
+            role="status"
+            aria-live="polite"
+            className="mt-6 flex flex-col items-center justify-center gap-3 py-10 text-center"
           >
-            <AlertTriangle
+            <Loader2
               aria-hidden="true"
-              className="mt-0.5 size-4 shrink-0"
+              className="size-6 animate-spin text-[#0055CC]"
             />
-            <span>{serverError}</span>
+            <p className="text-xs font-medium text-[#64748B]">
+              Memuat data terbaru pengguna dari server...
+            </p>
           </div>
-        )}
-
-        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
-          {/* Nama Lengkap */}
-          <div>
-            <label
-              htmlFor="user-full-name"
-              className="block text-xs font-bold text-[#0A1931]"
+        ) : detailError ? (
+          <div className="mt-5 space-y-4">
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs font-medium text-rose-700"
             >
-              Nama Lengkap
-            </label>
-            <input
-              id="user-full-name"
-              type="text"
-              value={formData.full_name}
-              disabled={isSubmitting}
-              onChange={(event) => {
-                setFormData((prev) => ({
-                  ...prev,
-                  full_name: event.target.value,
-                }));
-                if (errors.full_name) {
-                  setErrors((prev) => ({ ...prev, full_name: '' }));
-                }
-              }}
-              placeholder="Contoh: Raka Pratama Wijaya"
-              className={cn(
-                'mt-1.5 h-10 w-full rounded-xl border bg-white px-3 text-sm text-[#0A1931] placeholder:text-[#64748B] focus-visible:outline-2 focus-visible:outline-[#0055CC]/20',
-                errors.full_name
-                  ? 'border-rose-400 focus-visible:border-rose-500'
-                  : 'border-slate-200 focus-visible:border-[#0055CC]'
-              )}
-            />
-            {errors.full_name && (
-              <p className="mt-1 text-xs font-medium text-rose-600">
-                {errors.full_name}
-              </p>
-            )}
-          </div>
-
-          {/* Email */}
-          <div>
-            <label
-              htmlFor="user-email"
-              className="block text-xs font-bold text-[#0A1931]"
-            >
-              Email
-            </label>
-            <input
-              id="user-email"
-              type="email"
-              value={formData.email}
-              disabled={isSubmitting}
-              onChange={(event) => {
-                setFormData((prev) => ({ ...prev, email: event.target.value }));
-                if (errors.email) {
-                  setErrors((prev) => ({ ...prev, email: '' }));
-                }
-              }}
-              placeholder="nama@email.com"
-              className={cn(
-                'mt-1.5 h-10 w-full rounded-xl border bg-white px-3 text-sm text-[#0A1931] placeholder:text-[#64748B] focus-visible:outline-2 focus-visible:outline-[#0055CC]/20',
-                errors.email
-                  ? 'border-rose-400 focus-visible:border-rose-500'
-                  : 'border-slate-200 focus-visible:border-[#0055CC]'
-              )}
-            />
-            {errors.email && (
-              <p className="mt-1 text-xs font-medium text-rose-600">
-                {errors.email}
-              </p>
-            )}
-          </div>
-
-          {/* Peran */}
-          <div>
-            <label
-              htmlFor="user-role"
-              className="block text-xs font-bold text-[#0A1931]"
-            >
-              Peran
-            </label>
-            <select
-              id="user-role"
-              value={formData.role}
-              disabled={isSubmitting}
-              onChange={(event) =>
-                setFormData((prev) => ({ ...prev, role: event.target.value }))
-              }
-              className="mt-1.5 h-10 w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-[#0A1931] focus-visible:border-[#0055CC] focus-visible:outline-2 focus-visible:outline-[#0055CC]/20"
-            >
-              <option value="student">student (Peserta Siswa)</option>
-              <option value="consultant">consultant (Konsultan / Admin)</option>
-            </select>
-          </div>
-
-          {/* Kata Sandi */}
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="user-password"
-                className="block text-xs font-bold text-[#0A1931]"
-              >
-                Kata Sandi
-              </label>
-              <span className="text-[11px] text-[#64748B]">
-                {isEdit ? 'Opsional (kosongkan jika tidak diubah)' : 'Min. 8 karakter'}
-              </span>
-            </div>
-            <div className="relative mt-1.5">
-              <input
-                id="user-password"
-                type={showPassword ? 'text' : 'password'}
-                value={formData.password}
-                disabled={isSubmitting}
-                onChange={(event) => {
-                  setFormData((prev) => ({
-                    ...prev,
-                    password: event.target.value,
-                  }));
-                  if (errors.password) {
-                    setErrors((prev) => ({ ...prev, password: '' }));
-                  }
-                }}
-                placeholder={
-                  isEdit ? 'Biarkan kosong untuk tetap sama' : 'Minimal 8 karakter'
-                }
-                className={cn(
-                  'h-10 w-full rounded-xl border bg-white pr-10 pl-3 text-sm text-[#0A1931] placeholder:text-[#64748B] focus-visible:outline-2 focus-visible:outline-[#0055CC]/20',
-                  errors.password
-                    ? 'border-rose-400 focus-visible:border-rose-500'
-                    : 'border-slate-200 focus-visible:border-[#0055CC]'
-                )}
+              <AlertCircle
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0"
               />
+              <span>{detailError}</span>
+            </div>
+            <div className="flex items-center justify-end gap-2.5">
+              {onRetryDetail && detailErrorCode !== 'USER_NOT_FOUND' && (
+                <button
+                  type="button"
+                  onClick={onRetryDetail}
+                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#0055CC] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#003F99] sm:text-sm"
+                >
+                  <RefreshCw aria-hidden="true" className="size-3.5" />
+                  <span>Coba Lagi</span>
+                </button>
+              )}
               <button
                 type="button"
-                aria-label={
-                  showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'
-                }
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-md p-1 text-[#64748B] hover:text-[#0A1931]"
+                onClick={onClose}
+                className="inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-[#0A1931] transition-colors hover:bg-slate-50 sm:text-sm"
               >
-                {showPassword ? (
-                  <EyeOff aria-hidden="true" className="size-4" />
-                ) : (
-                  <Eye aria-hidden="true" className="size-4" />
-                )}
+                Tutup
               </button>
             </div>
-            {errors.password && (
-              <p className="mt-1 text-xs font-medium text-rose-600">
-                {errors.password}
-              </p>
+          </div>
+        ) : (
+          <>
+            {serverError && (
+              <div
+                role="alert"
+                className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
+              >
+                <AlertTriangle
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0"
+                />
+                <span>{serverError}</span>
+              </div>
             )}
-          </div>
 
-          <div className="flex items-center justify-end gap-2.5 pt-2">
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={onClose}
-              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-[#0A1931] transition-colors hover:bg-slate-50 sm:text-sm"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0055CC] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#003F99] disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-                  <span>Menyimpan...</span>
-                </>
-              ) : (
-                <span>{isEdit ? 'Simpan Perubahan' : 'Tambah Pengguna'}</span>
-              )}
-            </button>
-          </div>
-        </form>
+            {noChangesNotice && !serverError && (
+              <div
+                role="status"
+                className="mt-4 rounded-xl border border-[#0055CC]/20 bg-[#EBF3FF]/70 px-3.5 py-2.5 text-xs font-medium text-[#0A1931]"
+              >
+                {noChangesNotice}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+              {/* Nama Lengkap */}
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="user-full-name"
+                    className="block text-xs font-bold text-[#0A1931]"
+                  >
+                    Nama Lengkap
+                  </label>
+                  <span className="text-[11px] text-[#64748B]">
+                    {formData.role === 'consultant'
+                      ? 'Opsional untuk konsultan'
+                      : 'Wajib diisi'}
+                  </span>
+                </div>
+                <input
+                  id="user-full-name"
+                  type="text"
+                  maxLength={150}
+                  value={formData.full_name}
+                  disabled={isSubmitting}
+                  onChange={(event) => {
+                    setNoChangesNotice('');
+                    setFormData((prev) => ({
+                      ...prev,
+                      full_name: event.target.value,
+                    }));
+                    if (errors.full_name) {
+                      setErrors((prev) => ({ ...prev, full_name: '' }));
+                    }
+                  }}
+                  placeholder={
+                    formData.role === 'consultant'
+                      ? 'Opsional (jika kosong, gunakan email)'
+                      : 'Contoh: Raka Pratama Wijaya'
+                  }
+                  className={cn(
+                    'mt-1.5 h-10 w-full rounded-xl border bg-white px-3 text-sm text-[#0A1931] placeholder:text-[#64748B] focus-visible:outline-2 focus-visible:outline-[#0055CC]/20',
+                    errors.full_name
+                      ? 'border-rose-400 focus-visible:border-rose-500'
+                      : 'border-slate-200 focus-visible:border-[#0055CC]'
+                  )}
+                />
+                {errors.full_name && (
+                  <p className="mt-1 text-xs font-medium text-rose-600">
+                    {errors.full_name}
+                  </p>
+                )}
+              </div>
+
+              {/* Email */}
+              <div>
+                <label
+                  htmlFor="user-email"
+                  className="block text-xs font-bold text-[#0A1931]"
+                >
+                  Email
+                </label>
+                <input
+                  id="user-email"
+                  type="email"
+                  maxLength={150}
+                  value={formData.email}
+                  disabled={isSubmitting}
+                  onChange={(event) => {
+                    setNoChangesNotice('');
+                    setFormData((prev) => ({
+                      ...prev,
+                      email: event.target.value,
+                    }));
+                    if (errors.email) {
+                      setErrors((prev) => ({ ...prev, email: '' }));
+                    }
+                  }}
+                  placeholder="nama@email.com"
+                  className={cn(
+                    'mt-1.5 h-10 w-full rounded-xl border bg-white px-3 text-sm text-[#0A1931] placeholder:text-[#64748B] focus-visible:outline-2 focus-visible:outline-[#0055CC]/20',
+                    errors.email
+                      ? 'border-rose-400 focus-visible:border-rose-500'
+                      : 'border-slate-200 focus-visible:border-[#0055CC]'
+                  )}
+                />
+                {errors.email && (
+                  <p className="mt-1 text-xs font-medium text-rose-600">
+                    {errors.email}
+                  </p>
+                )}
+              </div>
+
+              {/* Peran */}
+              <div>
+                <label
+                  htmlFor="user-role"
+                  className="block text-xs font-bold text-[#0A1931]"
+                >
+                  Peran
+                </label>
+                <select
+                  id="user-role"
+                  value={formData.role}
+                  disabled={isSubmitting}
+                  onChange={(event) => {
+                    setNoChangesNotice('');
+                    const nextRole = event.target.value;
+                    setFormData((prev) => ({ ...prev, role: nextRole }));
+                    if (nextRole === 'consultant' && errors.full_name) {
+                      setErrors((prev) => ({ ...prev, full_name: '' }));
+                    }
+                  }}
+                  className="mt-1.5 h-10 w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-[#0A1931] focus-visible:border-[#0055CC] focus-visible:outline-2 focus-visible:outline-[#0055CC]/20"
+                >
+                  <option value="student">student (Peserta Siswa)</option>
+                  <option value="consultant">
+                    consultant (Konsultan / Admin)
+                  </option>
+                </select>
+                {errors.role && (
+                  <p className="mt-1 text-xs font-medium text-rose-600">
+                    {errors.role}
+                  </p>
+                )}
+              </div>
+
+              {/* Kata Sandi */}
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="user-password"
+                    className="block text-xs font-bold text-[#0A1931]"
+                  >
+                    Kata Sandi
+                  </label>
+                  <span className="text-[11px] text-[#64748B]">
+                    {isEdit
+                      ? 'Opsional (kosongkan jika tidak diubah)'
+                      : '8–128 karakter'}
+                  </span>
+                </div>
+                <div className="relative mt-1.5">
+                  <input
+                    id="user-password"
+                    type={showPassword ? 'text' : 'password'}
+                    maxLength={128}
+                    value={formData.password}
+                    disabled={isSubmitting}
+                    onChange={(event) => {
+                      setNoChangesNotice('');
+                      setFormData((prev) => ({
+                        ...prev,
+                        password: event.target.value,
+                      }));
+                      if (errors.password) {
+                        setErrors((prev) => ({ ...prev, password: '' }));
+                      }
+                    }}
+                    placeholder={
+                      isEdit
+                        ? 'Biarkan kosong untuk tetap sama'
+                        : 'Minimal 8 karakter'
+                    }
+                    className={cn(
+                      'h-10 w-full rounded-xl border bg-white pr-10 pl-3 text-sm text-[#0A1931] placeholder:text-[#64748B] focus-visible:outline-2 focus-visible:outline-[#0055CC]/20',
+                      errors.password
+                        ? 'border-rose-400 focus-visible:border-rose-500'
+                        : 'border-slate-200 focus-visible:border-[#0055CC]'
+                    )}
+                  />
+                  <button
+                    type="button"
+                    aria-label={
+                      showPassword
+                        ? 'Sembunyikan kata sandi'
+                        : 'Tampilkan kata sandi'
+                    }
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-md p-1 text-[#64748B] hover:text-[#0A1931]"
+                  >
+                    {showPassword ? (
+                      <EyeOff aria-hidden="true" className="size-4" />
+                    ) : (
+                      <Eye aria-hidden="true" className="size-4" />
+                    )}
+                  </button>
+                </div>
+                {errors.password && (
+                  <p className="mt-1 text-xs font-medium text-rose-600">
+                    {errors.password}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={onClose}
+                  className="inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-[#0A1931] transition-colors hover:bg-slate-50 sm:text-sm"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0055CC] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#003F99] disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2
+                        aria-hidden="true"
+                        className="size-4 animate-spin"
+                      />
+                      <span>Menyimpan...</span>
+                    </>
+                  ) : (
+                    <span>
+                      {isEdit ? 'Simpan Perubahan' : 'Tambah Pengguna'}
+                    </span>
+                  )}
+                </button>
+              </div>
+            </form>
+          </>
+        )}
       </div>
     </div>
   );
 }
 
-function DeleteUserModal({ user, isDeleting, onClose, onConfirm }) {
+function DeleteUserModal({
+  user,
+  isDeleting,
+  deleteError,
+  onClose,
+  onConfirm,
+}) {
   useEffect(() => {
     if (!user) return undefined;
     const handleKeyDown = (event) => {
@@ -349,6 +537,8 @@ function DeleteUserModal({ user, isDeleting, onClose, onConfirm }) {
   }, [user, isDeleting, onClose]);
 
   if (!user) return null;
+
+  const displayName = resolveUserDisplayName(user);
 
   return (
     <div
@@ -374,10 +564,27 @@ function DeleteUserModal({ user, isDeleting, onClose, onConfirm }) {
         </h3>
         <p className="mt-1.5 text-xs leading-relaxed text-[#64748B] sm:text-sm">
           Anda akan menghapus akun{' '}
-          <span className="font-bold text-[#0A1931]">{user.full_name}</span> (
-          <span className="font-mono text-xs">{user.email}</span>). Tindakan ini
-          tidak dapat dibatalkan.
+          <span className="font-bold text-[#0A1931]">{displayName}</span> (
+          <span className="font-mono text-xs">{user.email}</span>, peran{' '}
+          <span className="font-mono text-xs font-semibold text-[#0A1931]">
+            {user.role}
+          </span>
+          {user.participant_code ? `, kode ${user.participant_code}` : ''}).
+          Tindakan ini tidak dapat dibatalkan.
         </p>
+
+        {deleteError && (
+          <div
+            role="alert"
+            className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs leading-relaxed font-medium text-rose-700"
+          >
+            <AlertTriangle
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0"
+            />
+            <span>{deleteError}</span>
+          </div>
+        )}
 
         <div className="mt-6 flex items-center justify-end gap-2.5">
           <button
@@ -413,62 +620,171 @@ export default function UsersModule({
   users,
   meta,
   loading,
+  error = null,
   filters,
   onFiltersChange,
+  onRetry,
   onPageChange,
+  onFetchUserDetail,
   onCreateUser,
   onUpdateUser,
   onDeleteUser,
 }) {
   const searchRef = useRef(null);
+  const editDetailAbortRef = useRef(null);
+  const editDetailRequestIdRef = useRef(0);
+  const deleteInFlightRef = useRef(false);
+
   const [formModalState, setFormModalState] = useState({
     open: false,
     mode: 'create',
+    targetUserId: null,
     user: null,
+    loadingDetail: false,
+    detailError: '',
+    detailErrorCode: null,
   });
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [modalError, setModalError] = useState('');
 
+  useEffect(() => {
+    return () => {
+      editDetailAbortRef.current?.abort();
+    };
+  }, []);
+
+  const hasActiveFilters =
+    filters.role !== 'all' || Boolean(filters.q?.trim());
+
   const openCreateModal = () => {
+    editDetailAbortRef.current?.abort();
     setModalError('');
-    setFormModalState({ open: true, mode: 'create', user: null });
+    setFormModalState({
+      open: true,
+      mode: 'create',
+      targetUserId: null,
+      user: null,
+      loadingDetail: false,
+      detailError: '',
+      detailErrorCode: null,
+    });
+  };
+
+  const loadEditUserDetail = async (userId) => {
+    editDetailAbortRef.current?.abort();
+    const controller = new AbortController();
+    editDetailAbortRef.current = controller;
+    const requestId = ++editDetailRequestIdRef.current;
+
+    setModalError('');
+    setFormModalState({
+      open: true,
+      mode: 'edit',
+      targetUserId: userId,
+      user: null,
+      loadingDetail: true,
+      detailError: '',
+      detailErrorCode: null,
+    });
+
+    try {
+      const freshUser = await onFetchUserDetail(userId, controller.signal);
+      if (
+        controller.signal.aborted ||
+        requestId !== editDetailRequestIdRef.current
+      ) {
+        return;
+      }
+      setFormModalState({
+        open: true,
+        mode: 'edit',
+        targetUserId: userId,
+        user: freshUser,
+        loadingDetail: false,
+        detailError: '',
+        detailErrorCode: null,
+      });
+    } catch (err) {
+      if (controller.signal.aborted || err?.name === 'AbortError') return;
+      if (requestId !== editDetailRequestIdRef.current) return;
+      const errCode = err instanceof SaneduApiError ? err.code : null;
+      const errMessage =
+        errCode === 'USER_NOT_FOUND'
+          ? 'Data pengguna tidak ditemukan di server. Daftar mungkin perlu dimuat ulang.'
+          : err?.message || 'Gagal memuat detail terbaru pengguna.';
+      setFormModalState((prev) => ({
+        ...prev,
+        loadingDetail: false,
+        detailError: errMessage,
+        detailErrorCode: errCode,
+      }));
+    }
   };
 
   const openEditModal = (user) => {
-    setModalError('');
-    setFormModalState({ open: true, mode: 'edit', user });
+    if (!user?.id) return;
+    loadEditUserDetail(user.id);
   };
 
   const closeFormModal = () => {
+    editDetailAbortRef.current?.abort();
     setModalError('');
-    setFormModalState((prev) => ({ ...prev, open: false }));
+    setFormModalState((prev) => ({
+      ...prev,
+      open: false,
+      loadingDetail: false,
+      detailError: '',
+      detailErrorCode: null,
+    }));
   };
 
   const handleSubmitForm = async (payload) => {
     setIsSubmitting(true);
     setModalError('');
     try {
-      if (formModalState.mode === 'edit' && formModalState.user) {
+      if (formModalState.mode === 'edit' && formModalState.user?.id) {
         await onUpdateUser(formModalState.user.id, payload);
       } else {
         await onCreateUser(payload);
       }
       closeFormModal();
-    } catch (error) {
-      setModalError(error?.message || 'Gagal menyimpan data pengguna.');
+    } catch (err) {
+      setModalError(
+        formatFormErrorMessage(err, 'Gagal menyimpan data pengguna.')
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const handleOpenDeleteModal = (user) => {
+    setDeleteError('');
+    setDeleteTarget(user);
+  };
+
+  const handleCloseDeleteModal = () => {
+    if (isDeleting) return;
+    setDeleteError('');
+    setDeleteTarget(null);
+  };
+
   const handleConfirmDelete = async (user) => {
+    if (!user?.id || deleteInFlightRef.current) return;
+    deleteInFlightRef.current = true;
     setIsDeleting(true);
+    setDeleteError('');
     try {
       await onDeleteUser(user.id);
       setDeleteTarget(null);
+      setDeleteError('');
+    } catch (err) {
+      // Jangan tutup modal ketika penghapusan gagal (mis. HTTP 422 FK constraint)
+      setDeleteError(formatDeleteErrorMessage(err));
     } finally {
+      deleteInFlightRef.current = false;
       setIsDeleting(false);
     }
   };
@@ -573,6 +889,31 @@ export default function UsersModule({
         <div className="relative overflow-x-auto">
           {loading ? (
             <ConsultantTableSkeleton rows={5} variant="users" />
+          ) : error ? (
+            <div
+              role="alert"
+              className="flex flex-col items-center px-6 py-14 text-center"
+            >
+              <span className="grid size-11 place-items-center rounded-2xl bg-rose-50 text-rose-600">
+                <AlertCircle aria-hidden="true" className="size-5" />
+              </span>
+              <p className="mt-3 text-sm font-bold text-[#0A1931]">
+                Gagal Memuat Daftar Pengguna
+              </p>
+              <p className="mt-1 max-w-md text-xs leading-relaxed text-[#64748B]">
+                {error}
+              </p>
+              {onRetry && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="mt-4 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#0055CC] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#003F99]"
+                >
+                  <RefreshCw aria-hidden="true" className="size-3.5" />
+                  <span>Muat Ulang</span>
+                </button>
+              )}
+            </div>
           ) : users.length > 0 ? (
             <table className="w-full min-w-[760px] text-left text-xs text-[#64748B]">
               <thead className="border-b border-slate-100 bg-slate-50/90 text-[11px] font-semibold tracking-wide text-[#64748B] uppercase">
@@ -600,6 +941,9 @@ export default function UsersModule({
               <tbody className="divide-y divide-slate-100">
                 {users.map((user) => {
                   const isConsultant = user.role === 'consultant';
+                  const displayName = resolveUserDisplayName(user);
+                  const avatarInitials = getUserAvatarInitials(user);
+
                   return (
                     <tr
                       key={user.id}
@@ -616,10 +960,10 @@ export default function UsersModule({
                                 : 'bg-[#EBF3FF] text-[#0055CC]'
                             )}
                           >
-                            {getInitials(user.full_name)}
+                            {avatarInitials}
                           </span>
                           <span className="text-sm font-semibold text-[#0A1931]">
-                            {user.full_name}
+                            {displayName}
                           </span>
                         </div>
                       </td>
@@ -655,7 +999,7 @@ export default function UsersModule({
                         <div className="inline-flex items-center justify-end gap-1.5">
                           <button
                             type="button"
-                            aria-label={`Edit ${user.full_name}`}
+                            aria-label={`Edit ${displayName}`}
                             title="Edit pengguna"
                             onClick={() => openEditModal(user)}
                             className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-[#64748B] transition-colors hover:border-[#0055CC] hover:bg-[#EBF3FF]/50 hover:text-[#0055CC]"
@@ -664,9 +1008,9 @@ export default function UsersModule({
                           </button>
                           <button
                             type="button"
-                            aria-label={`Hapus ${user.full_name}`}
+                            aria-label={`Hapus ${displayName}`}
                             title="Hapus pengguna"
-                            onClick={() => setDeleteTarget(user)}
+                            onClick={() => handleOpenDeleteModal(user)}
                             className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-[#64748B] transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600"
                           >
                             <Trash2 aria-hidden="true" className="size-3.5" />
@@ -684,10 +1028,14 @@ export default function UsersModule({
                 <SearchX aria-hidden="true" className="size-5" />
               </span>
               <p className="mt-3 text-sm font-bold text-[#0A1931]">
-                Pengguna tidak ditemukan
+                {hasActiveFilters
+                  ? 'Pengguna tidak ditemukan'
+                  : 'Belum ada akun pengguna'}
               </p>
               <p className="mt-1 text-xs text-[#64748B]">
-                Coba gunakan kata kunci pencarian lain atau ubah filter peran.
+                {hasActiveFilters
+                  ? 'Coba gunakan kata kunci pencarian lain atau ubah filter peran.'
+                  : 'Tambahkan akun siswa atau konsultan baru untuk memulai.'}
               </p>
             </div>
           )}
@@ -730,11 +1078,19 @@ export default function UsersModule({
       {/* Modal Tambah / Edit Pengguna */}
       {formModalState.open && (
         <UserFormModal
-          key={`${formModalState.mode}-${formModalState.user?.id || 'new'}`}
+          key={`${formModalState.mode}-${formModalState.targetUserId || 'new'}-${formModalState.user?.id || 'loading'}`}
           mode={formModalState.mode}
           initialUser={formModalState.user}
+          loadingDetail={formModalState.loadingDetail}
+          detailError={formModalState.detailError}
+          detailErrorCode={formModalState.detailErrorCode}
           isSubmitting={isSubmitting}
           serverError={modalError}
+          onRetryDetail={
+            formModalState.targetUserId
+              ? () => loadEditUserDetail(formModalState.targetUserId)
+              : undefined
+          }
           onClose={closeFormModal}
           onSubmit={handleSubmitForm}
         />
@@ -744,7 +1100,8 @@ export default function UsersModule({
       <DeleteUserModal
         user={deleteTarget}
         isDeleting={isDeleting}
-        onClose={() => setDeleteTarget(null)}
+        deleteError={deleteError}
+        onClose={handleCloseDeleteModal}
         onConfirm={handleConfirmDelete}
       />
     </div>
