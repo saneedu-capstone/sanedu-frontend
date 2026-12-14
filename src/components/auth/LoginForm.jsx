@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
   CheckCircle2,
-  Info,
   Loader2,
   Lock,
   Mail,
@@ -27,7 +26,6 @@ export default function LoginForm() {
   });
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showForgotHint, setShowForgotHint] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
 
   const [requestError, setRequestError] = useState('');
@@ -69,7 +67,6 @@ export default function LoginForm() {
 
     setRequestError('');
     setIsSubmitting(true);
-    setShowForgotHint(false);
     try {
       const { access_token, user } = await signIn({
         email: formData.email.trim(),
@@ -108,28 +105,6 @@ export default function LoginForm() {
         </div>
       )}
 
-      {showForgotHint && !submitSuccess && (
-        <div
-          role="status"
-          className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#0055CC]/20 bg-[#EBF3FF]/80 px-3.5 py-2.5 text-xs leading-relaxed text-[#0A1931]"
-        >
-          <Info
-            className="mt-0.5 size-4 shrink-0 text-[#0055CC]"
-            aria-hidden="true"
-          />
-          <span>
-            Lupa kata sandi? Hubungi guru BK sekolahmu atau kirim email ke{' '}
-            <a
-              href="mailto:halo@sanedu.id"
-              className="font-semibold text-[#0055CC] underline underline-offset-2"
-            >
-              halo@sanedu.id
-            </a>{' '}
-            untuk pemulihan akun.
-          </span>
-        </div>
-      )}
-
       {/* Login Form */}
       <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
         {requestError && (
@@ -165,7 +140,7 @@ export default function LoginForm() {
           disabled={isSubmitting || submitSuccess}
         />
 
-        {/* Utility row: Remember me & Forgot password */}
+        {/* Utility row: Remember me */}
         <div className="flex items-center justify-between gap-3 pt-0.5">
           <label
             htmlFor="remember-me"
@@ -182,14 +157,6 @@ export default function LoginForm() {
             />
             <span>Ingat saya</span>
           </label>
-
-          <button
-            type="button"
-            onClick={() => setShowForgotHint((prev) => !prev)}
-            className="cursor-pointer text-xs font-semibold text-[#0055CC] transition-colors hover:text-[#003F99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC]"
-          >
-            Lupa kata sandi?
-          </button>
         </div>
 
         <button

@@ -37,8 +37,8 @@ const API_PREFIX = '/api/v1';
 export function normalizeApiBaseUrl(rawUrl) {
   const cleaned = (rawUrl || DEFAULT_API_ORIGIN).trim().replace(/\/+$/, '');
   if (!cleaned) return `${DEFAULT_API_ORIGIN}${API_PREFIX}`;
-  if (cleaned.endsWith(API_PREFIX)) return cleaned;
-  return `${cleaned}${API_PREFIX}`;
+  const withoutDuplicatePrefix = cleaned.replace(/(?:\/api\/v1)+$/, '');
+  return `${withoutDuplicatePrefix}${API_PREFIX}`;
 }
 
 export const API_BASE_URL = normalizeApiBaseUrl(
@@ -55,8 +55,12 @@ export const studentHttp = axios.create({
 });
 
 studentHttp.interceptors.request.use((config) => {
-  if (typeof config.url === 'string' && config.url.startsWith(`${API_PREFIX}/`)) {
-    config.url = config.url.slice(API_PREFIX.length);
+  if (typeof config.url === 'string') {
+    if (config.url === API_PREFIX) {
+      config.url = '/';
+    } else if (config.url.startsWith(`${API_PREFIX}/`)) {
+      config.url = config.url.replace(/^(?:\/api\/v1)+(?=\/|$)/, '') || '/';
+    }
   }
 
   if (config.headers) {
@@ -152,6 +156,9 @@ export function apiErrorMessage(error, fallback = 'Terjadi kesalahan. Silakan co
   }
   if (status === 404) {
     return 'Layanan atau data yang diminta tidak ditemukan.';
+  }
+  if (status === 409) {
+    return 'Terjadi konflik data. Periksa kembali data yang dikirim.';
   }
   if (typeof status === 'number' && status >= 500) {
     return 'Layanan Sanedu sedang mengalami gangguan server. Coba lagi beberapa saat.';

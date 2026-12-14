@@ -2,14 +2,21 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   ChevronLeft,
   ChevronRight,
+  RefreshCw,
   Search,
   SearchX,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { ConsultantTableSkeleton } from '@/components/loading';
+import {
+  ASSESSMENT_DIMENSION_OPTIONS,
+  REVIEW_STATUS_META,
+  formatShortDate,
+} from '@/lib/consultantFormatters';
 import { cn } from '@/lib/utils';
 import SessionsKpiCards from './SessionsKpiCards';
 
@@ -49,6 +56,13 @@ const ASSESSMENT_STATUS_STYLE = {
   },
 };
 
+const TALENT_DIMENSION_OPTIONS = ASSESSMENT_DIMENSION_OPTIONS.filter(
+  (dim) => dim.domain === 'talent'
+);
+const INTEREST_DIMENSION_OPTIONS = ASSESSMENT_DIMENSION_OPTIONS.filter(
+  (dim) => dim.domain === 'interest'
+);
+
 function FilterPopoverPanel({
   initialFilters,
   onApply,
@@ -56,9 +70,11 @@ function FilterPopoverPanel({
   onClose,
 }) {
   const [draft, setDraft] = useState(() => ({
-    status: initialFilters.status,
-    released: initialFilters.released,
-    review_status: initialFilters.review_status,
+    status: initialFilters.status || 'all',
+    released: initialFilters.released || 'all',
+    review_status: initialFilters.review_status || 'all',
+    top_category: initialFilters.top_category || 'all',
+    major: initialFilters.major || '',
   }));
 
   useEffect(() => {
@@ -159,6 +175,65 @@ function FilterPopoverPanel({
             ))}
           </select>
         </div>
+
+        <div>
+          <label
+            htmlFor="popover-filter-top-category"
+            className="mb-1.5 block text-xs font-semibold text-[#0A1931]"
+          >
+            Kategori Teratas
+          </label>
+          <select
+            id="popover-filter-top-category"
+            value={draft.top_category}
+            onChange={(event) =>
+              setDraft((prev) => ({
+                ...prev,
+                top_category: event.target.value,
+              }))
+            }
+            className="h-10 w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-sm text-[#0A1931] transition-colors hover:border-slate-300 focus-visible:border-[#0055CC] focus-visible:outline-2 focus-visible:outline-[#0055CC]/20"
+          >
+            <option value="all">Semua Kategori</option>
+            <optgroup label="Tes Bakat (Talent)">
+              {TALENT_DIMENSION_OPTIONS.map((dim) => (
+                <option key={dim.code} value={dim.code}>
+                  {dim.code} — {dim.name}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Tes Minat (RIASEC)">
+              {INTEREST_DIMENSION_OPTIONS.map((dim) => (
+                <option key={dim.code} value={dim.code}>
+                  {dim.code} — {dim.name}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor="popover-filter-major"
+            className="mb-1.5 block text-xs font-semibold text-[#0A1931]"
+          >
+            Rekomendasi Jurusan
+          </label>
+          <input
+            id="popover-filter-major"
+            type="text"
+            maxLength={150}
+            value={draft.major}
+            onChange={(event) =>
+              setDraft((prev) => ({
+                ...prev,
+                major: event.target.value,
+              }))
+            }
+            placeholder="Contoh: Teknik Informatika"
+            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-[#0A1931] transition-colors placeholder:text-[#64748B] hover:border-slate-300 focus-visible:border-[#0055CC] focus-visible:outline-2 focus-visible:outline-[#0055CC]/20"
+          />
+        </div>
       </div>
 
       <div className="mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
@@ -175,7 +250,10 @@ function FilterPopoverPanel({
         <button
           type="button"
           onClick={() => {
-            onApply(draft);
+            onApply({
+              ...draft,
+              major: draft.major.trim(),
+            });
             onClose();
           }}
           className="inline-flex h-9 cursor-pointer items-center justify-center rounded-xl bg-[#0055CC] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#003F99]"
@@ -191,10 +269,13 @@ export default function SessionsModule({
   sessions,
   meta,
   summary,
+  summaryLoading = false,
   loading,
+  error = null,
   filters,
   onFiltersChange,
   onResetFilters,
+  onRetry,
   onPageChange,
   onOpenDetail,
 }) {
@@ -206,9 +287,11 @@ export default function SessionsModule({
     filters.status !== 'all',
     filters.released !== 'all',
     filters.review_status !== 'all',
+    filters.top_category !== 'all',
+    Boolean(filters.major?.trim()),
   ].filter(Boolean).length;
 
-  const hasAnyFilter = activeFilterCount > 0 || Boolean(filters.q.trim());
+  const hasAnyFilter = activeFilterCount > 0 || Boolean(filters.q?.trim());
 
   // Tutup popover saat klik di luar area tombol/panel filter
   useEffect(() => {
@@ -235,6 +318,7 @@ export default function SessionsModule({
       {/* 4 KPI Cards Ringkas */}
       <SessionsKpiCards
         summary={summary}
+        loading={summaryLoading}
         activeFilters={filters}
         onSelectPreset={(preset) => {
           setFilterOpen(false);
@@ -304,7 +388,7 @@ export default function SessionsModule({
 
             {filterOpen && (
               <FilterPopoverPanel
-                key={`${filters.status}-${filters.released}-${filters.review_status}`}
+                key={`${filters.status}-${filters.released}-${filters.review_status}-${filters.top_category}-${filters.major}`}
                 initialFilters={filters}
                 onApply={(nextValues) =>
                   onFiltersChange({ ...filters, ...nextValues, page: 1 })
@@ -315,6 +399,8 @@ export default function SessionsModule({
                     status: 'all',
                     released: 'all',
                     review_status: 'all',
+                    top_category: 'all',
+                    major: '',
                     page: 1,
                   })
                 }
@@ -328,6 +414,31 @@ export default function SessionsModule({
         <div className="relative overflow-x-auto">
           {loading ? (
             <ConsultantTableSkeleton rows={5} variant="sessions" />
+          ) : error ? (
+            <div
+              role="alert"
+              className="flex flex-col items-center px-6 py-14 text-center"
+            >
+              <span className="grid size-11 place-items-center rounded-2xl bg-rose-50 text-rose-600">
+                <AlertCircle aria-hidden="true" className="size-5" />
+              </span>
+              <p className="mt-3 text-sm font-bold text-[#0A1931]">
+                Gagal Memuat Daftar Sesi
+              </p>
+              <p className="mt-1 max-w-md text-xs leading-relaxed text-[#64748B]">
+                {error}
+              </p>
+              {onRetry && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="mt-4 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#0055CC] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#003F99]"
+                >
+                  <RefreshCw aria-hidden="true" className="size-3.5" />
+                  <span>Muat Ulang</span>
+                </button>
+              )}
+            </div>
           ) : sessions.length > 0 ? (
             <table className="w-full min-w-[740px] text-left text-sm text-[#64748B]">
               <thead className="border-b border-slate-100 bg-slate-50/80 text-xs font-semibold text-[#64748B]">
@@ -351,27 +462,60 @@ export default function SessionsModule({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {sessions.map((item) => {
+                  const sessionId = item.session_id;
                   const statusStyle =
                     ASSESSMENT_STATUS_STYLE[item.status] ||
                     ASSESSMENT_STATUS_STYLE.in_progress;
-                  const primaryMajor = item.recommended_majors?.[0] || null;
+                  const primaryMajor =
+                    Array.isArray(item.recommended_majors) &&
+                    item.recommended_majors[0]?.major
+                      ? item.recommended_majors[0]
+                      : null;
                   const showAiDot =
                     item.ai_status === 'pending' || item.ai_status === 'failed';
+                  const reviewMeta = item.review_status
+                    ? REVIEW_STATUS_META[item.review_status]
+                    : null;
+                  const topCategories = Array.isArray(item.top_categories)
+                    ? item.top_categories
+                    : [];
 
                   return (
                     <tr
-                      key={item.id}
-                      onClick={() => onOpenDetail(item.id)}
+                      key={sessionId}
+                      onClick={() => {
+                        if (sessionId) onOpenDetail(sessionId, item);
+                      }}
                       className="cursor-pointer transition-colors hover:bg-[#F8FBFF]"
                     >
                       {/* 1. Peserta */}
                       <td className="px-5 py-4">
                         <p className="font-semibold text-[#0A1931]">
-                          {item.full_name}
+                          {item.full_name || 'Tanpa Nama'}
                         </p>
-                        <p className="mt-0.5 font-mono text-xs text-[#64748B]">
-                          {item.participant_code}
-                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#64748B]">
+                          <span className="font-mono">
+                            {item.participant_code || '-'}
+                          </span>
+                          {item.created_at && (
+                            <>
+                              <span aria-hidden="true">•</span>
+                              <span>{formatShortDate(item.created_at)}</span>
+                            </>
+                          )}
+                        </div>
+                        {topCategories.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                            {topCategories.slice(0, 3).map((cat) => (
+                              <span
+                                key={cat}
+                                className="rounded bg-[#EBF3FF] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#0055CC]"
+                              >
+                                {cat}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </td>
 
                       {/* 2. Status Asesmen */}
@@ -404,6 +548,17 @@ export default function SessionsModule({
                             />
                           )}
                         </span>
+                        {(reviewMeta || item.review_outdated) && (
+                          <p className="mt-1 text-[11px] text-[#64748B]">
+                            {reviewMeta ? `Review: ${reviewMeta.label}` : null}
+                            {reviewMeta && item.review_outdated ? ' • ' : null}
+                            {item.review_outdated ? (
+                              <span className="font-semibold text-amber-700">
+                                Draf diperbarui
+                              </span>
+                            ) : null}
+                          </p>
+                        )}
                       </td>
 
                       {/* 3. Draf Jurusan Utama */}
@@ -413,9 +568,11 @@ export default function SessionsModule({
                             <p className="font-semibold text-[#0A1931]">
                               {primaryMajor.major}
                             </p>
-                            <p className="mt-0.5 text-xs text-[#64748B]">
-                              {primaryMajor.field}
-                            </p>
+                            {primaryMajor.field && (
+                              <p className="mt-0.5 text-xs text-[#64748B]">
+                                {primaryMajor.field}
+                              </p>
+                            )}
                           </div>
                         ) : (
                           <span className="text-sm text-slate-400">-</span>
@@ -440,11 +597,12 @@ export default function SessionsModule({
                       <td className="px-5 py-4 text-right">
                         <button
                           type="button"
+                          disabled={!sessionId}
                           onClick={(event) => {
                             event.stopPropagation();
-                            onOpenDetail(item.id);
+                            if (sessionId) onOpenDetail(sessionId, item);
                           }}
-                          className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-[#0A1931] transition-all hover:border-[#0055CC] hover:text-[#0055CC]"
+                          className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-[#0A1931] transition-all hover:border-[#0055CC] hover:text-[#0055CC] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           Tinjau
                         </button>
@@ -460,7 +618,9 @@ export default function SessionsModule({
                 <SearchX aria-hidden="true" className="size-5" />
               </span>
               <p className="mt-3 text-sm font-bold text-[#0A1931]">
-                Tidak ada sesi yang sesuai filter
+                {hasAnyFilter
+                  ? 'Tidak ada sesi yang sesuai filter'
+                  : 'Belum ada sesi asesmen'}
               </p>
               {hasAnyFilter && (
                 <button
@@ -488,7 +648,15 @@ export default function SessionsModule({
                 <span className="font-semibold text-[#0A1931]">
                   {meta.total}
                 </span>{' '}
-                sesi
+                sesi (Halaman{' '}
+                <span className="font-semibold text-[#0A1931]">
+                  {meta.page}
+                </span>{' '}
+                dari{' '}
+                <span className="font-semibold text-[#0A1931]">
+                  {meta.total_pages}
+                </span>
+                )
               </>
             ) : (
               'Menampilkan 0 sesi'

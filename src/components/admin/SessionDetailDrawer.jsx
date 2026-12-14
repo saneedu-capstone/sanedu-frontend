@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
   AlertTriangle,
   Award,
   Calendar,
@@ -10,6 +11,7 @@ import {
   Compass,
   Cpu,
   FileEdit,
+  Info,
   Loader2,
   Lock,
   RefreshCw,
@@ -24,8 +26,11 @@ import {
   SESSION_STATUS_META,
   buildFinalTextFromDraft,
   computeScorePercentage,
+  deriveTopCategories,
+  extractSessionReview,
   formatDateTime,
   formatShortDate,
+  parseAiDraft,
 } from '@/lib/consultantFormatters';
 import { SessionDetailSkeleton } from '@/components/loading';
 import { cn } from '@/lib/utils';
@@ -123,17 +128,20 @@ function ScoreDomainGroup({ title, subtitle, icon: Icon, scores }) {
 
 function ConsultantReviewPanel({
   session,
+  review,
+  parsedDraft,
   isSavingReview,
   isReleasing,
   onSaveReview,
   onRelease,
 }) {
-  const recommendationId = session?.ai?.draft?.recommendation_id || null;
-  const isReleased = session?.result_released_at !== null;
+  const sessionId = session?.session_id || null;
+  const recommendationId = parsedDraft?.recommendationId || null;
+  const isReleased = Boolean(session?.result_released_at);
   const aiStatus = session?.ai?.latest_status || 'none';
 
   const [reviewDecision, setReviewDecision] = useState(() => {
-    const existingStatus = session?.ai?.review_status;
+    const existingStatus = review?.status;
     if (
       existingStatus &&
       ['approved', 'edited', 'rejected'].includes(existingStatus)
@@ -144,8 +152,8 @@ function ConsultantReviewPanel({
   });
 
   const [finalText, setFinalText] = useState(() => {
-    if (session?.ai?.review?.final_text && !session?.ai?.review_outdated) {
-      return session.ai.review.final_text;
+    if (typeof review?.final_text === 'string' && review.final_text.trim().length > 0) {
+      return review.final_text;
     }
     if (session?.ai?.draft) {
       return buildFinalTextFromDraft(session.ai.draft);
@@ -169,8 +177,8 @@ function ConsultantReviewPanel({
     isFinalTextValid;
 
   const canRelease =
-    Boolean(session) &&
-    (session.status === 'scored' || session.status === 'reviewed') &&
+    Boolean(sessionId) &&
+    (session?.status === 'scored' || session?.status === 'reviewed') &&
     !isReleased &&
     !isReleasing;
 
@@ -185,8 +193,8 @@ function ConsultantReviewPanel({
   };
 
   const handleConfirmRelease = async () => {
-    if (!canRelease || !session) return;
-    await onRelease(session.id);
+    if (!canRelease || !sessionId) return;
+    await onRelease(sessionId);
     setConfirmingRelease(false);
   };
 
@@ -344,13 +352,19 @@ function ConsultantReviewPanel({
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          {session.ai?.review?.reviewed_at ? (
+          {review?.reviewed_at ? (
             <p className="text-[11px] text-[#64748B]">
-              Terakhir ditinjau oleh{' '}
-              <span className="font-semibold text-[#0A1931]">
-                {session.ai.review.reviewed_by}
-              </span>{' '}
-              pada {formatDateTime(session.ai.review.reviewed_at)}
+              {review.reviewed_by ? (
+                <>
+                  Terakhir ditinjau oleh{' '}
+                  <span className="font-semibold text-[#0A1931]">
+                    {review.reviewed_by}
+                  </span>{' '}
+                  pada {formatDateTime(review.reviewed_at)}
+                </>
+              ) : (
+                <>Terakhir ditinjau pada {formatDateTime(review.reviewed_at)}</>
+              )}
             </p>
           ) : (
             <p className="text-[11px] text-[#64748B]">
@@ -469,7 +483,7 @@ function ConsultantReviewPanel({
                 Konfirmasi: Tindakan ini bersifat permanen. Pastikan teks
                 tinjauan sudah sesuai sebelum merilis ke{' '}
                 <span className="font-bold">
-                  {session.participant.full_name}
+                  {session?.participant?.full_name || 'peserta ini'}
                 </span>
                 .
               </p>
@@ -484,19 +498,32 @@ function ConsultantReviewPanel({
 export default function SessionDetailDrawer({
   open,
   loading,
+  error = null,
   session,
   isRegenerating,
   isSavingReview,
   isReleasing,
   onClose,
+  onRetry,
   onRegenerate,
   onSaveReview,
   onRelease,
 }) {
-  const recommendationId = session?.ai?.draft?.recommendation_id || 'none';
-  const isReleased = session?.result_released_at !== null;
+  const sessionId = session?.session_id || null;
+  const aiDraft = session?.ai?.draft;
+  const sessionScores = session?.scores;
+  const parsedDraft = useMemo(() => parseAiDraft(aiDraft), [aiDraft]);
+  const review = useMemo(() => extractSessionReview(session), [session]);
+  const topCategories = useMemo(() => deriveTopCategories(session), [session]);
+
+  const recommendationId = parsedDraft?.recommendationId || 'none';
+  const isReleased = Boolean(session?.result_released_at);
   const isInProgress = session?.status === 'in_progress';
   const aiStatus = session?.ai?.latest_status || 'none';
+  const reviewStatus = review?.status || 'none';
+  const reviewOutdated = Boolean(
+    session?.review_outdated ?? session?.ai?.review_outdated
+  );
 
   // Tutup dengan tombol Escape & kunci scroll body saat drawer terbuka
   useEffect(() => {
@@ -516,29 +543,29 @@ export default function SessionDetailDrawer({
   }, [open, onClose]);
 
   const { talentScores, interestScores } = useMemo(() => {
-    const list = session?.scores || [];
+    const list = Array.isArray(sessionScores) ? sessionScores : [];
     return {
       talentScores: list.filter((s) => s.domain === 'talent'),
       interestScores: list.filter((s) => s.domain === 'interest'),
     };
-  }, [session?.scores]);
+  }, [sessionScores]);
 
   if (!open) return null;
 
   const sessionStatusMeta =
     SESSION_STATUS_META[session?.status] || SESSION_STATUS_META.in_progress;
   const reviewStatusMeta =
-    REVIEW_STATUS_META[session?.ai?.review_status] || REVIEW_STATUS_META.none;
+    REVIEW_STATUS_META[reviewStatus] || REVIEW_STATUS_META.none;
 
   const canRegenerate =
-    Boolean(session) &&
+    Boolean(sessionId) &&
     !isReleased &&
     !isInProgress &&
     aiStatus !== 'pending' &&
     !isRegenerating;
 
-  const reviewPanelKey = session
-    ? `${session.id}-${recommendationId}-${session.ai?.review?.reviewed_at || 'none'}-${String(Boolean(session.ai?.review_outdated))}`
+  const reviewPanelKey = sessionId
+    ? `${sessionId}-${recommendationId}-${review?.review_id || 'none'}-${review?.reviewed_at || 'none'}-${String(reviewOutdated)}`
     : 'empty';
 
   return (
@@ -562,10 +589,10 @@ export default function SessionDetailDrawer({
                   id="session-drawer-title"
                   className="text-lg font-extrabold tracking-tight text-[#0A1931] sm:text-xl"
                 >
-                  {session.participant.full_name}
+                  {session.participant?.full_name || 'Peserta Tanpa Nama'}
                 </h2>
                 <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-bold text-[#0055CC]">
-                  {session.participant.participant_code}
+                  {session.participant?.participant_code || '-'}
                 </span>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
@@ -603,10 +630,10 @@ export default function SessionDetailDrawer({
                   <Calendar aria-hidden="true" className="size-3.5" />
                   Dibuat {formatShortDate(session.created_at)}
                 </span>
-                {session.top_categories?.length > 0 && (
-                  <div className="flex items-center gap-1.5">
+                {topCategories.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span>Kategori Teratas:</span>
-                    {session.top_categories.map((cat) => (
+                    {topCategories.map((cat) => (
                       <span
                         key={cat}
                         className="rounded-md bg-[#EBF3FF] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#0055CC]"
@@ -617,6 +644,18 @@ export default function SessionDetailDrawer({
                   </div>
                 )}
               </div>
+            </div>
+          ) : error && !loading ? (
+            <div className="min-w-0">
+              <h2
+                id="session-drawer-title"
+                className="text-lg font-extrabold tracking-tight text-[#0A1931]"
+              >
+                Detail Sesi Asesmen
+              </h2>
+              <p className="mt-0.5 text-xs text-[#64748B]">
+                Gagal memuat data sesi dari server.
+              </p>
             </div>
           ) : (
             <div className="flex animate-pulse items-center gap-3">
@@ -642,7 +681,43 @@ export default function SessionDetailDrawer({
         </header>
 
         {/* Body */}
-        {loading || !session ? (
+        {loading ? (
+          <SessionDetailSkeleton />
+        ) : error ? (
+          <div
+            role="alert"
+            className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center"
+          >
+            <span className="grid size-12 place-items-center rounded-2xl bg-rose-50 text-rose-600">
+              <AlertCircle aria-hidden="true" className="size-6" />
+            </span>
+            <h3 className="mt-4 text-base font-bold text-[#0A1931]">
+              Gagal Memuat Detail Sesi
+            </h3>
+            <p className="mt-1.5 max-w-md text-xs leading-relaxed text-[#64748B] sm:text-sm">
+              {error}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              {onRetry && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-[#0055CC] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#003F99] sm:text-sm"
+                >
+                  <RefreshCw aria-hidden="true" className="size-4" />
+                  <span>Coba Lagi</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex h-10 cursor-pointer items-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-[#0A1931] transition-colors hover:bg-slate-50 sm:text-sm"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        ) : !session ? (
           <SessionDetailSkeleton />
         ) : (
           <div className="flex-1 space-y-6 p-5 sm:p-6">
@@ -704,7 +779,7 @@ export default function SessionDetailDrawer({
               )}
             </section>
 
-            {/* BAGIAN 2: Draf Analisis AI (ai.draft) */}
+            {/* BAGIAN 2: Draf Analisis AI (ai.draft.output) */}
             <section
               aria-labelledby="drawer-ai-heading"
               className="space-y-4 border-t border-slate-200/80 pt-6"
@@ -717,18 +792,24 @@ export default function SessionDetailDrawer({
                   >
                     2. Draf Analisis AI
                   </h3>
-                  {session.ai?.draft ? (
+                  {parsedDraft ? (
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-[#64748B]">
-                      <span className="inline-flex items-center gap-1 font-mono text-[#0A1931]">
-                        <Cpu aria-hidden="true" className="size-3.5 text-[#0055CC]" />
-                        {session.ai.draft.model_name}
-                      </span>
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono">
-                        prompt {session.ai.draft.prompt_version}
-                      </span>
-                      <span>
-                        Dibuat {formatDateTime(session.ai.draft.created_at)}
-                      </span>
+                      {parsedDraft.modelName && (
+                        <span className="inline-flex items-center gap-1 font-mono text-[#0A1931]">
+                          <Cpu aria-hidden="true" className="size-3.5 text-[#0055CC]" />
+                          {parsedDraft.modelName}
+                        </span>
+                      )}
+                      {parsedDraft.promptVersion && (
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono">
+                          prompt {parsedDraft.promptVersion}
+                        </span>
+                      )}
+                      {parsedDraft.createdAt && (
+                        <span>
+                          Dibuat {formatDateTime(parsedDraft.createdAt)}
+                        </span>
+                      )}
                     </div>
                   ) : (
                     <p className="mt-0.5 text-xs text-[#64748B]">
@@ -740,7 +821,9 @@ export default function SessionDetailDrawer({
                 <button
                   type="button"
                   disabled={!canRegenerate}
-                  onClick={() => onRegenerate(session.id)}
+                  onClick={() => {
+                    if (sessionId) onRegenerate(sessionId);
+                  }}
                   className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-[#0A1931] transition-colors hover:border-[#0055CC] hover:bg-[#EBF3FF]/40 hover:text-[#0055CC] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <RefreshCw
@@ -754,7 +837,7 @@ export default function SessionDetailDrawer({
               </div>
 
               {/* Peringatan review_outdated */}
-              {session.ai?.review_outdated && (
+              {reviewOutdated && (
                 <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900">
                   <AlertTriangle
                     aria-hidden="true"
@@ -814,7 +897,9 @@ export default function SessionDetailDrawer({
                   <button
                     type="button"
                     disabled={!canRegenerate}
-                    onClick={() => onRegenerate(session.id)}
+                    onClick={() => {
+                      if (sessionId) onRegenerate(sessionId);
+                    }}
                     className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <RefreshCw
@@ -827,73 +912,176 @@ export default function SessionDetailDrawer({
               )}
 
               {/* State: Ready */}
-              {aiStatus === 'ready' && session.ai?.draft && (
-                <div className="space-y-4">
-                  {/* Interpretation */}
-                  <div className="rounded-2xl border border-[#0055CC]/15 bg-[#EBF3FF]/45 p-4">
-                    <p className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#0055CC] uppercase">
-                      <Sparkles aria-hidden="true" className="size-3.5" />
-                      Interpretasi Profil
-                    </p>
-                    <p className="mt-2 text-sm leading-relaxed text-[#0A1931]">
-                      {session.ai.draft.interpretation}
-                    </p>
-                  </div>
-
-                  {/* Recommendations List (3 Jurusan tanpa PTN/PTS) */}
-                  <div className="space-y-2.5">
-                    <p className="text-xs font-bold tracking-wide text-[#64748B] uppercase">
-                      Rekomendasi Jurusan (Top 3)
-                    </p>
-                    <ol className="space-y-2.5">
-                      {session.ai.draft.recommendations.map((rec) => (
-                        <li
-                          key={`${rec.rank}-${rec.major}`}
-                          className="flex items-start gap-3 rounded-2xl border border-slate-200/80 bg-white p-4"
-                        >
-                          <span
-                            className={cn(
-                              'grid size-8 shrink-0 place-items-center rounded-xl text-xs font-extrabold',
-                              rec.rank === 1
-                                ? 'bg-[#0055CC] text-white'
-                                : 'bg-[#EBF3FF] text-[#0055CC]'
-                            )}
-                          >
-                            #{rec.rank}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h4 className="text-sm font-bold text-[#0A1931]">
-                                {rec.major}
-                              </h4>
-                              <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#64748B]">
-                                {rec.field}
+              {aiStatus === 'ready' && (
+                parsedDraft && !parsedDraft.isMalformedOutput ? (
+                  <div className="space-y-4">
+                    {/* Interpretation */}
+                    {(parsedDraft.summary ||
+                      parsedDraft.dominantDimensions.length > 0 ||
+                      parsedDraft.dimensionNotes.length > 0) && (
+                      <div className="space-y-3 rounded-2xl border border-[#0055CC]/15 bg-[#EBF3FF]/45 p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#0055CC] uppercase">
+                            <Sparkles aria-hidden="true" className="size-3.5" />
+                            Interpretasi Profil
+                          </p>
+                          {parsedDraft.dominantDimensions.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span className="text-[11px] font-medium text-[#64748B]">
+                                Dominan:
                               </span>
-                            </div>
-                            <p className="mt-1.5 text-xs leading-relaxed text-[#64748B] sm:text-sm">
-                              {rec.reason}
-                            </p>
-                            {rec.related_dimensions?.length > 0 && (
-                              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                                <span className="text-[11px] font-medium text-[#64748B]">
-                                  Dimensi terkait:
+                              {parsedDraft.dominantDimensions.map((dim) => (
+                                <span
+                                  key={dim}
+                                  className="rounded-md bg-white/90 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#0055CC]"
+                                >
+                                  {dim}
                                 </span>
-                                {rec.related_dimensions.map((dim) => (
-                                  <span
-                                    key={dim}
-                                    className="rounded-md bg-[#EBF3FF] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0055CC]"
-                                  >
-                                    {dim}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {parsedDraft.summary && (
+                          <p className="text-sm leading-relaxed text-[#0A1931]">
+                            {parsedDraft.summary}
+                          </p>
+                        )}
+
+                        {parsedDraft.dimensionNotes.length > 0 && (
+                          <div className="space-y-1.5 border-t border-[#0055CC]/10 pt-3">
+                            <p className="text-[11px] font-bold tracking-wide text-[#64748B] uppercase">
+                              Catatan Dimensi
+                            </p>
+                            <ul className="space-y-1.5">
+                              {parsedDraft.dimensionNotes.map((item, idx) => (
+                                <li
+                                  key={`${item.dimension_code || 'dim'}-${idx}`}
+                                  className="flex items-start gap-2 rounded-xl bg-white/80 px-3 py-2 text-xs leading-relaxed text-[#0A1931]"
+                                >
+                                  {item.dimension_code && (
+                                    <span className="mt-0.5 shrink-0 rounded bg-[#EBF3FF] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#0055CC]">
+                                      {item.dimension_code}
+                                    </span>
+                                  )}
+                                  <span>{item.note}</span>
+                                </li>
+                              ))}
+                            </ul>
                           </div>
-                        </li>
-                      ))}
-                    </ol>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Recommendations List (Top 3 tanpa PTN/PTS dan tanpa persentase kecocokan palsu) */}
+                    <div className="space-y-2.5">
+                      <p className="text-xs font-bold tracking-wide text-[#64748B] uppercase">
+                        Rekomendasi Jurusan
+                      </p>
+
+                      {parsedDraft.hasMalformedRecommendations && (
+                        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                          <AlertTriangle
+                            aria-hidden="true"
+                            className="mt-0.5 size-4 shrink-0 text-amber-600"
+                          />
+                          <span>
+                            Sebagian atau seluruh data rekomendasi AI tidak
+                            mengikuti format objek terstruktur dari kontrak
+                            backend sehingga tidak ditampilkan.
+                          </span>
+                        </div>
+                      )}
+
+                      {parsedDraft.recommendations.length > 0 ? (
+                        <ol className="space-y-2.5">
+                          {parsedDraft.recommendations.map((rec) => (
+                            <li
+                              key={`${rec.rank}-${rec.major}`}
+                              className="flex items-start gap-3 rounded-2xl border border-slate-200/80 bg-white p-4"
+                            >
+                              <span
+                                className={cn(
+                                  'grid size-8 shrink-0 place-items-center rounded-xl text-xs font-extrabold',
+                                  rec.rank === 1
+                                    ? 'bg-[#0055CC] text-white'
+                                    : 'bg-[#EBF3FF] text-[#0055CC]'
+                                )}
+                              >
+                                #{rec.rank}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <h4 className="text-sm font-bold text-[#0A1931]">
+                                    {rec.major}
+                                  </h4>
+                                  {rec.field && (
+                                    <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#64748B]">
+                                      {rec.field}
+                                    </span>
+                                  )}
+                                </div>
+                                {rec.reason && (
+                                  <p className="mt-1.5 text-xs leading-relaxed text-[#64748B] sm:text-sm">
+                                    {rec.reason}
+                                  </p>
+                                )}
+                                {rec.related_dimensions.length > 0 && (
+                                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                                    <span className="text-[11px] font-medium text-[#64748B]">
+                                      Dimensi terkait:
+                                    </span>
+                                    {rec.related_dimensions.map((dim) => (
+                                      <span
+                                        key={dim}
+                                        className="rounded-md bg-[#EBF3FF] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0055CC]"
+                                      >
+                                        {dim}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                        </ol>
+                      ) : !parsedDraft.hasMalformedRecommendations ? (
+                        <div className="rounded-2xl border border-dashed border-slate-200 bg-[#FAFAFC] px-4 py-5 text-center text-xs text-[#64748B]">
+                          Belum ada daftar rekomendasi jurusan pada draf AI ini.
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {/* Disclaimer */}
+                    {parsedDraft.disclaimer && (
+                      <div className="flex items-start gap-2 rounded-xl border border-slate-200/80 bg-[#FAFAFC] px-3.5 py-2.5 text-[11px] leading-relaxed text-[#64748B]">
+                        <Info
+                          aria-hidden="true"
+                          className="mt-0.5 size-3.5 shrink-0 text-[#0055CC]"
+                        />
+                        <span>{parsedDraft.disclaimer}</span>
+                      </div>
+                    )}
                   </div>
-                </div>
+                ) : (
+                  <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 p-4 text-xs text-amber-900">
+                    <AlertTriangle
+                      aria-hidden="true"
+                      className="mt-0.5 size-4 shrink-0 text-amber-600"
+                    />
+                    <div>
+                      <p className="font-bold">
+                        Format Draf AI Tidak Lengkap atau Tidak Valid
+                      </p>
+                      <p className="mt-0.5 text-amber-800/90">
+                        Status AI ditandai siap, namun isi draf dari server
+                        kosong atau tidak sesuai struktur kontrak. Silakan
+                        gunakan Generate Ulang AI atau susun teks tinjauan
+                        secara manual.
+                      </p>
+                    </div>
+                  </div>
+                )
               )}
 
               {aiStatus === 'none' && !isInProgress && (
@@ -911,6 +1099,8 @@ export default function SessionDetailDrawer({
             <ConsultantReviewPanel
               key={reviewPanelKey}
               session={session}
+              review={review}
+              parsedDraft={parsedDraft}
               isSavingReview={isSavingReview}
               isReleasing={isReleasing}
               onSaveReview={onSaveReview}

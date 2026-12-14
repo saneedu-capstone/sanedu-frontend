@@ -3,7 +3,10 @@
 import Image from 'next/image';
 import { ClipboardCheck, LogOut, Users, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { getInitials } from '@/lib/consultantFormatters';
+import {
+  getInitials,
+  resolveConsultantDisplayName,
+} from '@/lib/consultantFormatters';
 import { cn } from '@/lib/utils';
 
 const NAVIGATION_ITEMS = [
@@ -26,8 +29,8 @@ export default function AdminSidebar({
   onLogout,
   onClose,
 }) {
-  const displayName = currentUser?.full_name || 'Konsultan Sanedu';
-  const displayEmail = currentUser?.email || 'konsultan@sanedu.id';
+  const displayName = resolveConsultantDisplayName(currentUser);
+  const displayEmail = currentUser?.email || '-';
   const roleLabel = currentUser?.role || 'consultant';
 
   return (

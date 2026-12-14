@@ -1,5 +1,9 @@
 import { toast } from 'sonner';
 import { API_BASE_URL, clearAuthToken, getAuthToken } from './axios';
+import {
+  normalizeSessionDetail,
+  normalizeSessionListItem,
+} from './consultantFormatters';
 
 import {
   MOCK_AUTH_ME_RESPONSE,
@@ -11,38 +15,89 @@ import {
 
 export { clearAuthToken, getAuthToken };
 
-const USE_MOCK_API = process.env.NEXT_PUBLIC_API_MODE !== 'live';
+export const API_MODE =
+  process.env.NEXT_PUBLIC_API_MODE === 'mock' ? 'mock' : 'live';
+export const USE_MOCK_API = API_MODE === 'mock';
+export const DEFAULT_REQUEST_TIMEOUT_MS = 30000;
 
 /**
- * Pemetaan kode error standar Kontrak API Sanedu v0.2 ke pesan user-friendly.
+ * Pemetaan kode error standar Kontrak API Sanedu (/api/v1) ke pesan user-friendly.
  */
 export const SANEDU_ERROR_MESSAGES = {
   UNAUTHORIZED: 'Sesi login telah berakhir. Mengarahkan ke halaman masuk...',
+  INVALID_CREDENTIALS: 'Email atau kata sandi salah.',
   FORBIDDEN: 'Akun Anda tidak memiliki akses untuk tindakan ini.',
   NOT_FOUND: 'Data yang diminta tidak ditemukan.',
+  USER_NOT_FOUND: 'Pengguna tidak ditemukan.',
+  QUESTION_NOT_FOUND: 'Soal tidak ditemukan.',
+  CONFLICT: 'Terjadi konflik data. Periksa kembali data yang dikirim.',
   EMAIL_ALREADY_REGISTERED: 'Email tersebut sudah terdaftar pada akun lain.',
   RESULT_ALREADY_RELEASED:
     'Hasil sesi sudah dirilis ke siswa sehingga tidak dapat diubah lagi.',
   AI_ALREADY_PENDING:
     'Proses generate AI untuk sesi ini masih berlangsung. Mohon tunggu sebentar.',
+  SESSION_NOT_SCORED:
+    'Sesi belum selesai dinilai sehingga belum dapat diproses.',
+  RECOMMENDATION_NOT_READY:
+    'Draf rekomendasi AI belum siap untuk ditinjau.',
+  SESSION_LOCKED: 'Sesi sudah dikunci dan tidak dapat diubah lagi.',
+  ALREADY_SUBMITTED: 'Sesi asesmen sudah dikirim sebelumnya.',
+  QUESTION_NUMBER_EXISTS: 'Nomor soal sudah digunakan.',
+  QUESTION_IN_USE: 'Soal sudah memiliki jawaban dan tidak dapat dihapus.',
   INVALID_INPUT: 'Periksa kembali data yang dimasukkan agar sesuai ketentuan.',
+  INCOMPLETE_ANSWERS: 'Masih terdapat pertanyaan yang belum dijawab.',
+  RATE_LIMITED:
+    'Terlalu banyak permintaan. Silakan tunggu sebentar lalu coba lagi.',
   AI_PROVIDER_TIMEOUT:
     'Layanan AI mengalami batas waktu. Silakan coba generate ulang.',
+  LLM_TIMEOUT:
+    'Layanan AI mengalami batas waktu. Silakan coba generate ulang.',
+  AI_UNREACHABLE:
+    'Layanan AI sedang tidak dapat dijangkau. Silakan coba beberapa saat lagi.',
+  INTERNAL_ERROR:
+    'Layanan Sanedu sedang mengalami gangguan internal. Coba lagi beberapa saat.',
+  SERVICE_UNAVAILABLE:
+    'Layanan Sanedu sedang tidak tersedia. Coba lagi beberapa saat.',
+  REQUEST_TIMEOUT:
+    'Permintaan ke server Sanedu melebihi batas waktu. Silakan coba lagi.',
   NETWORK_ERROR: 'Tidak dapat terhubung ke server Sanedu. Periksa koneksi Anda.',
 };
 
+function resolveDefaultErrorCode(status) {
+  if (status === 401) return 'UNAUTHORIZED';
+  if (status === 403) return 'FORBIDDEN';
+  if (status === 404) return 'NOT_FOUND';
+  if (status === 409) return 'CONFLICT';
+  if (status === 400 || status === 422) return 'INVALID_INPUT';
+  if (status === 429) return 'RATE_LIMITED';
+  if (status === 503) return 'SERVICE_UNAVAILABLE';
+  if (typeof status === 'number' && status >= 500) return 'INTERNAL_ERROR';
+  return 'UNKNOWN_ERROR';
+}
+
 export class SaneduApiError extends Error {
-  constructor({ status = 500, code = 'UNKNOWN_ERROR', message = '' }) {
+  constructor({
+    status = 500,
+    code = 'UNKNOWN_ERROR',
+    message = '',
+    details = null,
+    requestId = null,
+  } = {}) {
     super(message || SANEDU_ERROR_MESSAGES[code] || 'Terjadi kesalahan sistem.');
     this.name = 'SaneduApiError';
     this.status = status;
     this.code = code;
+    this.details = details ?? null;
+    this.request_id = requestId ?? null;
+    this.requestId = requestId ?? null;
   }
 }
 
 export const SANEDU_UNAUTHORIZED_EVENT = 'sanedu:unauthorized';
 
 let unauthorizedHandler = null;
+let unauthorizedRedirectInFlight = false;
+let unauthorizedResetTimer = null;
 
 export function registerUnauthorizedHandler(handler) {
   unauthorizedHandler = handler;
@@ -53,9 +108,39 @@ export function registerUnauthorizedHandler(handler) {
   };
 }
 
+export function resetUnauthorizedRedirectState() {
+  unauthorizedRedirectInFlight = false;
+  if (unauthorizedResetTimer) {
+    clearTimeout(unauthorizedResetTimer);
+    unauthorizedResetTimer = null;
+  }
+}
+
 export function handleUnauthorizedRedirect() {
   clearAuthToken();
+
+  if (
+    typeof window !== 'undefined' &&
+    window.location?.pathname?.startsWith('/login')
+  ) {
+    return;
+  }
+
+  if (unauthorizedRedirectInFlight) {
+    return;
+  }
+
+  unauthorizedRedirectInFlight = true;
+  if (unauthorizedResetTimer) {
+    clearTimeout(unauthorizedResetTimer);
+  }
+  unauthorizedResetTimer = setTimeout(() => {
+    unauthorizedRedirectInFlight = false;
+    unauthorizedResetTimer = null;
+  }, 1500);
+
   toast.error(SANEDU_ERROR_MESSAGES.UNAUTHORIZED, { id: 'sanedu-auth-401' });
+
   if (typeof unauthorizedHandler === 'function') {
     unauthorizedHandler('/login');
     return;
@@ -65,12 +150,42 @@ export function handleUnauthorizedRedirect() {
   }
 }
 
+export function formatApiErrorDetails(details) {
+  if (!details) return '';
+  if (typeof details === 'string') return details.trim();
+  if (Array.isArray(details) && details.length > 0) {
+    const first = details[0];
+    if (first && typeof first === 'object' && first.message) {
+      return first.field ? `${first.field}: ${first.message}` : String(first.message);
+    }
+  }
+  return '';
+}
+
 export function notifyApiError(error, fallbackMessage = 'Permintaan gagal diproses.') {
+  if (!error || error?.name === 'AbortError') return;
+
   if (error instanceof SaneduApiError) {
+    if (error.status === 401 && error.code === 'UNAUTHORIZED') {
+      return;
+    }
+
     const friendlyMessage =
-      SANEDU_ERROR_MESSAGES[error.code] || error.message || fallbackMessage;
+      error.message || SANEDU_ERROR_MESSAGES[error.code] || fallbackMessage;
+    const detailSummary = formatApiErrorDetails(error.details);
+    const metaParts = [];
+    if (detailSummary) {
+      metaParts.push(detailSummary);
+    }
+    if (error.code && error.code !== 'UNKNOWN_ERROR') {
+      metaParts.push(`Kode: ${error.code}`);
+    }
+    if (error.request_id) {
+      metaParts.push(`ID: ${error.request_id}`);
+    }
+
     toast.error(friendlyMessage, {
-      description: error.code && error.code !== 'UNKNOWN_ERROR' ? `Kode: ${error.code}` : undefined,
+      description: metaParts.length > 0 ? metaParts.join(' • ') : undefined,
     });
     return;
   }
@@ -78,17 +193,31 @@ export function notifyApiError(error, fallbackMessage = 'Permintaan gagal dipros
   toast.error(error?.message || fallbackMessage);
 }
 
+export function normalizeApiPath(path = '') {
+  const trimmed = String(path || '').trim();
+  if (!trimmed) return '';
+  const withLeadingSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return withLeadingSlash.replace(/^(?:\/api\/v1)+(?=\/|$)/, '') || '/';
+}
+
 /**
- * Wrapper fetch terpusat untuk Kontrak API Sanedu v0.2 (/api/v1).
- * Otomatis menyertakan Authorization: Bearer <token>, membaca error.code & error.message,
- * dan mengarahkan ke /login saat HTTP 401 UNAUTHORIZED.
+ * Wrapper fetch terpusat untuk Kontrak API Sanedu (/api/v1).
+ * Otomatis menyertakan Authorization: Bearer <token>, timeout 30 detik,
+ * membaca error.{code, message, details, request_id},
+ * dan mengarahkan ke /login saat HTTP 401 UNAUTHORIZED tanpa redirect loop.
  */
 export async function apiRequest(path, options = {}) {
-  const { method = 'GET', params, body, auth = true, signal } = options;
+  const {
+    method = 'GET',
+    params,
+    body,
+    auth = true,
+    signal,
+    timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
+    skipUnauthorizedRedirect = false,
+  } = options;
 
-  const normalizedPath = path.startsWith('/api/v1/')
-    ? path.slice('/api/v1'.length)
-    : path;
+  const normalizedPath = normalizeApiPath(path);
   const url = new URL(`${API_BASE_URL}${normalizedPath}`, 'http://placeholder.local');
   if (params) {
     Object.entries(params).forEach(([key, value]) => {
@@ -117,20 +246,68 @@ export async function apiRequest(path, options = {}) {
     }
   }
 
+  const controller = new AbortController();
+  let timedOut = false;
+  let timeoutId = null;
+
+  const handleExternalAbort = () => {
+    controller.abort(signal?.reason);
+  };
+
+  if (signal) {
+    if (signal.aborted) {
+      controller.abort(signal.reason);
+    } else {
+      signal.addEventListener('abort', handleExternalAbort, { once: true });
+    }
+  }
+
+  if (typeof timeoutMs === 'number' && timeoutMs > 0) {
+    timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+  }
+
   let response;
   try {
     response = await fetch(requestUrl, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal,
+      signal: controller.signal,
     });
-  } catch {
+  } catch (fetchError) {
+    if (timedOut) {
+      throw new SaneduApiError({
+        status: 408,
+        code: 'REQUEST_TIMEOUT',
+        message: SANEDU_ERROR_MESSAGES.REQUEST_TIMEOUT,
+      });
+    }
+
+    if (signal?.aborted || fetchError?.name === 'AbortError') {
+      const abortError = new Error('Permintaan dibatalkan.');
+      abortError.name = 'AbortError';
+      throw abortError;
+    }
+
+    const offline =
+      typeof navigator !== 'undefined' && navigator.onLine === false;
     throw new SaneduApiError({
       status: 0,
       code: 'NETWORK_ERROR',
-      message: SANEDU_ERROR_MESSAGES.NETWORK_ERROR,
+      message: offline
+        ? 'Koneksi internet terputus. Periksa jaringan Anda lalu coba lagi.'
+        : SANEDU_ERROR_MESSAGES.NETWORK_ERROR,
     });
+  } finally {
+    if (timeoutId !== null) {
+      clearTimeout(timeoutId);
+    }
+    if (signal) {
+      signal.removeEventListener('abort', handleExternalAbort);
+    }
   }
 
   let payload = null;
@@ -141,16 +318,33 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!response.ok) {
+    const errorObj =
+      payload?.error && typeof payload.error === 'object'
+        ? payload.error
+        : null;
     const errorCode =
-      payload?.error?.code ||
-      (response.status === 401 ? 'UNAUTHORIZED' : 'UNKNOWN_ERROR');
+      (typeof errorObj?.code === 'string' && errorObj.code.trim()) ||
+      resolveDefaultErrorCode(response.status);
+    const serverMessage =
+      (typeof errorObj?.message === 'string' && errorObj.message.trim()) ||
+      (typeof payload?.message === 'string' && payload.message.trim()) ||
+      '';
     const errorMessage =
-      payload?.error?.message ||
-      payload?.message ||
+      serverMessage ||
       SANEDU_ERROR_MESSAGES[errorCode] ||
       `Permintaan gagal (${response.status}).`;
+    const errorDetails = errorObj?.details ?? null;
+    const requestId =
+      (typeof errorObj?.request_id === 'string' && errorObj.request_id.trim()) ||
+      response.headers?.get?.('x-request-id') ||
+      null;
 
-    if (response.status === 401 || errorCode === 'UNAUTHORIZED') {
+    if (
+      auth &&
+      !skipUnauthorizedRedirect &&
+      (response.status === 401 || errorCode === 'UNAUTHORIZED') &&
+      errorCode !== 'INVALID_CREDENTIALS'
+    ) {
       handleUnauthorizedRedirect();
     }
 
@@ -158,6 +352,8 @@ export async function apiRequest(path, options = {}) {
       status: response.status,
       code: errorCode,
       message: errorMessage,
+      details: errorDetails,
+      requestId,
     });
   }
 
@@ -209,38 +405,85 @@ function computeSessionKpis(sessions) {
  * Service Methods (Kontrak API Sanedu v0.2)
  * ========================================================================== */
 
-export async function getHealth() {
+export async function getHealth(options = {}) {
   if (!USE_MOCK_API) {
-    return apiRequest('/health', { auth: false });
+    return apiRequest('/health', { auth: false, signal: options.signal });
   }
   await delay(120);
   return cloneData(MOCK_HEALTH_RESPONSE);
 }
 
-export async function getAuthMe() {
+export async function getAuthMe(options = {}) {
   if (!USE_MOCK_API) {
-    return apiRequest('/auth/me');
+    return apiRequest('/auth/me', { signal: options.signal });
   }
   await delay(120);
   return cloneData(MOCK_AUTH_ME_RESPONSE);
 }
 
-export async function getAdminSessions({
-  q = '',
-  status = 'all',
-  released = 'all',
-  review_status = 'all',
-  page = 1,
-  page_size = 20,
-} = {}) {
+export async function getAdminSessions(
+  {
+    q = '',
+    status = 'all',
+    released = 'all',
+    review_status = 'all',
+    top_category = 'all',
+    major = '',
+    page = 1,
+    page_size = 20,
+  } = {},
+  options = {}
+) {
+  const trimmedQ = typeof q === 'string' ? q.trim() : '';
+  const trimmedTopCategory =
+    typeof top_category === 'string' ? top_category.trim() : '';
+  const trimmedMajor = typeof major === 'string' ? major.trim() : '';
+
   if (!USE_MOCK_API) {
-    return apiRequest('/admin/sessions', {
-      params: { q, status, released, review_status, page, page_size },
+    const raw = await apiRequest('/admin/sessions', {
+      params: {
+        q: trimmedQ || undefined,
+        status: status && status !== 'all' ? status : undefined,
+        released: released && released !== 'all' ? released : undefined,
+        review_status:
+          review_status && review_status !== 'all' ? review_status : undefined,
+        top_category:
+          trimmedTopCategory && trimmedTopCategory !== 'all'
+            ? trimmedTopCategory
+            : undefined,
+        major: trimmedMajor || undefined,
+        page,
+        page_size,
+      },
+      signal: options.signal,
     });
+
+    const rawItems = Array.isArray(raw?.items) ? raw.items : [];
+    const items = rawItems.map(normalizeSessionListItem).filter(Boolean);
+    const resolvedPageSize =
+      typeof raw?.page_size === 'number' && raw.page_size > 0
+        ? raw.page_size
+        : page_size;
+    const total =
+      typeof raw?.total === 'number' && Number.isFinite(raw.total)
+        ? raw.total
+        : items.length;
+    const totalPages = Math.max(1, Math.ceil(total / resolvedPageSize));
+    const resolvedPage =
+      typeof raw?.page === 'number' && raw.page > 0 ? raw.page : page;
+
+    return {
+      items,
+      total,
+      page: resolvedPage,
+      page_size: resolvedPageSize,
+      total_pages: totalPages,
+    };
   }
 
   await delay(180);
-  const query = q.trim().toLowerCase();
+  const query = trimmedQ.toLowerCase();
+  const majorQuery = trimmedMajor.toLowerCase();
 
   const filtered = mockSessionsStore.filter((session) => {
     const isReleased = session.result_released_at !== null;
@@ -249,6 +492,19 @@ export async function getAdminSessions({
     if (released === 'false' && isReleased) return false;
     if (review_status !== 'all' && session.ai.review_status !== review_status) {
       return false;
+    }
+    if (
+      trimmedTopCategory &&
+      trimmedTopCategory !== 'all' &&
+      !(session.top_categories || []).includes(trimmedTopCategory)
+    ) {
+      return false;
+    }
+    if (majorQuery) {
+      const matchesMajor = (session.recommended_majors || []).some((rec) =>
+        (rec.major || '').toLowerCase().includes(majorQuery)
+      );
+      if (!matchesMajor) return false;
     }
     if (query) {
       const matchesName = session.participant.full_name
@@ -268,7 +524,8 @@ export async function getAdminSessions({
   const startIndex = (safePage - 1) * page_size;
   const items = filtered
     .slice(startIndex, startIndex + page_size)
-    .map(toSessionListItem);
+    .map((detail) => normalizeSessionListItem(toSessionListItem(detail)))
+    .filter(Boolean);
 
   return {
     items: cloneData(items),
@@ -280,13 +537,104 @@ export async function getAdminSessions({
   };
 }
 
-export async function getAdminSessionDetail(sessionId) {
+/**
+ * Mengambil agregasi 4 kartu KPI menggunakan endpoint GET /api/v1/admin/sessions (page_size=1)
+ * sesuai kontrak backend aktual yang tidak mengembalikan objek summary secara langsung.
+ */
+export async function getAdminSessionsKpiSummary(options = {}) {
+  if (USE_MOCK_API) {
+    await delay(120);
+    return {
+      summary: computeSessionKpis(mockSessionsStore),
+      hasError: false,
+    };
+  }
+
+  const queries = [
+    { key: 'total', params: { page: 1, page_size: 1 } },
+    {
+      key: 'waiting_review',
+      params: { page: 1, page_size: 1, status: 'scored', released: 'false' },
+    },
+    { key: 'released', params: { page: 1, page_size: 1, released: 'true' } },
+    {
+      key: 'in_progress',
+      params: { page: 1, page_size: 1, status: 'in_progress' },
+    },
+  ];
+
+  const results = await Promise.allSettled(
+    queries.map(({ params }) =>
+      getAdminSessions(params, { signal: options.signal })
+    )
+  );
+
+  const summary = {
+    total: null,
+    waiting_review: null,
+    released: null,
+    in_progress: null,
+  };
+  let hasError = false;
+  let aborted = false;
+
+  results.forEach((result, index) => {
+    const key = queries[index].key;
+    if (result.status === 'fulfilled') {
+      summary[key] =
+        typeof result.value?.total === 'number' &&
+        Number.isFinite(result.value.total)
+          ? result.value.total
+          : null;
+    } else {
+      if (result.reason?.name === 'AbortError') {
+        aborted = true;
+      } else {
+        hasError = true;
+      }
+    }
+  });
+
+  if (aborted) {
+    const abortError = new Error('Permintaan ringkasan KPI dibatalkan.');
+    abortError.name = 'AbortError';
+    throw abortError;
+  }
+
+  return { summary, hasError };
+}
+
+export async function getAdminSessionDetail(sessionId, options = {}) {
+  const safeSessionId =
+    typeof sessionId === 'string' ? sessionId.trim() : '';
+  if (!safeSessionId || safeSessionId === 'undefined' || safeSessionId === 'null') {
+    throw new SaneduApiError({
+      status: 400,
+      code: 'INVALID_INPUT',
+      message: 'ID sesi tidak valid untuk dimuat.',
+    });
+  }
+
   if (!USE_MOCK_API) {
-    return apiRequest(`/admin/sessions/${sessionId}`);
+    const raw = await apiRequest(
+      `/admin/sessions/${encodeURIComponent(safeSessionId)}`,
+      { signal: options.signal }
+    );
+    const normalized = normalizeSessionDetail(raw, options.listContext);
+    if (!normalized) {
+      throw new SaneduApiError({
+        status: 500,
+        code: 'INVALID_RESPONSE',
+        message: 'Respons detail sesi dari server tidak sesuai kontrak.',
+      });
+    }
+    return normalized;
   }
 
   await delay(160);
-  const found = mockSessionsStore.find((item) => item.id === sessionId);
+  const found = mockSessionsStore.find(
+    (item) => item.id === safeSessionId || item.session_id === safeSessionId
+  );
   if (!found) {
     throw new SaneduApiError({
       status: 404,
@@ -294,7 +642,7 @@ export async function getAdminSessionDetail(sessionId) {
       message: 'Sesi tes tidak ditemukan.',
     });
   }
-  return cloneData(found);
+  return normalizeSessionDetail(cloneData(found), options.listContext);
 }
 
 export async function regenerateSessionAi(sessionId) {

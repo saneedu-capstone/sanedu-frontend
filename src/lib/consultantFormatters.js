@@ -33,15 +33,411 @@ export function formatDateTime(isoString) {
 }
 
 export function getInitials(fullName = '') {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  const safeName =
+    typeof fullName === 'string' ? fullName : String(fullName ?? '');
+  const parts = safeName.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return 'SN';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
+export function getFallbackNameFromEmail(email) {
+  if (typeof email !== 'string' || !email.trim()) return '';
+  const localPart = email.trim().split('@')[0] || '';
+  if (!localPart) return '';
+  return localPart
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
+    .join(' ');
+}
+
+export function resolveConsultantDisplayName(user) {
+  const participantName =
+    typeof user?.participant?.full_name === 'string'
+      ? user.participant.full_name.trim()
+      : '';
+  if (participantName) return participantName;
+
+  const directName =
+    typeof user?.full_name === 'string' ? user.full_name.trim() : '';
+  if (directName) return directName;
+
+  const emailFallback = getFallbackNameFromEmail(user?.email);
+  if (emailFallback) return emailFallback;
+
+  return 'Konsultan Sanedu';
+}
+
 export function computeScorePercentage(score, maxScore) {
-  if (!maxScore || maxScore <= 0) return 0;
-  return Math.min(100, Math.max(0, Math.round((score / maxScore) * 100)));
+  const numScore = Number(score);
+  const numMax = Number(maxScore);
+  if (!Number.isFinite(numScore) || !Number.isFinite(numMax) || numMax <= 0) {
+    return 0;
+  }
+  return Math.min(100, Math.max(0, Math.round((numScore / numMax) * 100)));
+}
+
+export const ASSESSMENT_DIMENSION_OPTIONS = [
+  { code: 'KIN', name: 'Kinestetik', domain: 'talent' },
+  { code: 'EKS', name: 'Eksistensial', domain: 'talent' },
+  { code: 'INTER', name: 'Interpersonal', domain: 'talent' },
+  { code: 'INTRA', name: 'Intrapersonal', domain: 'talent' },
+  { code: 'LOG', name: 'Logic Math', domain: 'talent' },
+  { code: 'MUS', name: 'Musical', domain: 'talent' },
+  { code: 'NAT', name: 'Naturalistik', domain: 'talent' },
+  { code: 'VER', name: 'Verbal', domain: 'talent' },
+  { code: 'SPA', name: 'Spasial', domain: 'talent' },
+  { code: 'R', name: 'Realistic', domain: 'interest' },
+  { code: 'I', name: 'Investigative', domain: 'interest' },
+  { code: 'A', name: 'Artistic', domain: 'interest' },
+  { code: 'S', name: 'Social', domain: 'interest' },
+  { code: 'E', name: 'Enterprising', domain: 'interest' },
+  { code: 'C', name: 'Conventional', domain: 'interest' },
+];
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Mengekstrak daftar kategori teratas dari field top_categories langsung
+ * atau menurunkannya dari scores[].is_top === true sesuai kontrak detail sesi backend.
+ */
+export function deriveTopCategories(session) {
+  if (Array.isArray(session?.top_categories) && session.top_categories.length > 0) {
+    return session.top_categories
+      .filter((item) => typeof item === 'string' && item.trim().length > 0)
+      .map((item) => item.trim());
+  }
+
+  if (Array.isArray(session?.scores) && session.scores.length > 0) {
+    return session.scores
+      .filter(
+        (score) =>
+          Boolean(score?.is_top) &&
+          typeof score?.category === 'string' &&
+          score.category.trim().length > 0
+      )
+      .map((score) => score.category.trim());
+  }
+
+  return [];
+}
+
+/**
+ * Mengekstrak objek review dari root response session.review (kontrak BE aktual)
+ * dengan fallback aman ke session.ai.review untuk kompatibilitas mode mock eksplisit.
+ */
+export function extractSessionReview(session) {
+  const rawReview = isPlainObject(session?.review)
+    ? session.review
+    : isPlainObject(session?.ai?.review)
+      ? session.ai.review
+      : null;
+
+  if (!rawReview) return null;
+
+  const status =
+    typeof rawReview.status === 'string' && rawReview.status.trim()
+      ? rawReview.status.trim()
+      : null;
+
+  return {
+    review_id:
+      typeof rawReview.review_id === 'string' && rawReview.review_id.trim()
+        ? rawReview.review_id.trim()
+        : null,
+    status,
+    final_text:
+      typeof rawReview.final_text === 'string' ? rawReview.final_text : null,
+    reviewed_at:
+      typeof rawReview.reviewed_at === 'string' && rawReview.reviewed_at.trim()
+        ? rawReview.reviewed_at
+        : null,
+    reviewed_by:
+      typeof rawReview.reviewed_by === 'string' && rawReview.reviewed_by.trim()
+        ? rawReview.reviewed_by.trim()
+        : null,
+  };
+}
+
+/**
+ * Mem-parse ai.draft sesuai kontrak backend (ai.draft.output.*),
+ * dengan validasi tipe ketat dan tanpa memalsukan rekomendasi bila malformed.
+ */
+export function parseAiDraft(draft) {
+  if (!isPlainObject(draft)) return null;
+
+  const output = isPlainObject(draft.output) ? draft.output : null;
+  const interpretationObj = isPlainObject(output?.interpretation)
+    ? output.interpretation
+    : null;
+
+  const summary =
+    typeof interpretationObj?.summary === 'string'
+      ? interpretationObj.summary.trim()
+      : typeof draft.interpretation === 'string'
+        ? draft.interpretation.trim()
+        : '';
+
+  const dominantDimensions = Array.isArray(interpretationObj?.dominant_dimensions)
+    ? interpretationObj.dominant_dimensions
+        .filter((dim) => typeof dim === 'string' && dim.trim().length > 0)
+        .map((dim) => dim.trim())
+    : [];
+
+  const dimensionNotes = Array.isArray(interpretationObj?.dimension_notes)
+    ? interpretationObj.dimension_notes
+        .filter(
+          (item) =>
+            isPlainObject(item) &&
+            typeof item.note === 'string' &&
+            item.note.trim().length > 0
+        )
+        .map((item) => ({
+          dimension_code:
+            typeof item.dimension_code === 'string'
+              ? item.dimension_code.trim()
+              : '',
+          note: item.note.trim(),
+        }))
+    : [];
+
+  const rawRecommendations = Array.isArray(output?.recommendations)
+    ? output.recommendations
+    : Array.isArray(draft.recommendations)
+      ? draft.recommendations
+      : null;
+
+  const recommendations = Array.isArray(rawRecommendations)
+    ? rawRecommendations
+        .filter(
+          (item) =>
+            isPlainObject(item) &&
+            typeof item.major === 'string' &&
+            item.major.trim().length > 0
+        )
+        .map((item, idx) => ({
+          rank:
+            typeof item.rank === 'number' && Number.isFinite(item.rank)
+              ? item.rank
+              : idx + 1,
+          major: item.major.trim(),
+          field:
+            typeof item.field === 'string' && item.field.trim()
+              ? item.field.trim()
+              : '',
+          reason:
+            typeof item.reason === 'string' && item.reason.trim()
+              ? item.reason.trim()
+              : '',
+          related_dimensions: Array.isArray(item.related_dimensions)
+            ? item.related_dimensions
+                .filter((dim) => typeof dim === 'string' && dim.trim().length > 0)
+                .map((dim) => dim.trim())
+            : [],
+        }))
+        .sort((a, b) => a.rank - b.rank)
+    : [];
+
+  const hasMalformedRecommendations = Boolean(
+    Array.isArray(rawRecommendations) &&
+      rawRecommendations.length > 0 &&
+      recommendations.length < rawRecommendations.length
+  );
+
+  const disclaimer =
+    typeof output?.disclaimer === 'string' ? output.disclaimer.trim() : '';
+
+  const isMalformedOutput =
+    !summary && recommendations.length === 0 && dimensionNotes.length === 0;
+
+  return {
+    recommendationId:
+      typeof draft.recommendation_id === 'string' && draft.recommendation_id.trim()
+        ? draft.recommendation_id.trim()
+        : null,
+    configId:
+      typeof draft.config_id === 'string' && draft.config_id.trim()
+        ? draft.config_id.trim()
+        : null,
+    modelName:
+      typeof draft.model_name === 'string' && draft.model_name.trim()
+        ? draft.model_name.trim()
+        : null,
+    promptVersion:
+      typeof draft.prompt_version === 'string' && draft.prompt_version.trim()
+        ? draft.prompt_version.trim()
+        : null,
+    createdAt:
+      typeof draft.created_at === 'string' && draft.created_at.trim()
+        ? draft.created_at
+        : null,
+    summary,
+    dominantDimensions,
+    dimensionNotes,
+    recommendations,
+    disclaimer,
+    hasMalformedRecommendations,
+    isMalformedOutput,
+  };
+}
+
+/**
+ * Normalisasi satu baris item dari GET /api/v1/admin/sessions agar selalu memakai session_id
+ * serta aman terhadap nilai null atau array kosong.
+ */
+export function normalizeSessionListItem(raw) {
+  if (!isPlainObject(raw)) return null;
+
+  const sessionId =
+    typeof raw.session_id === 'string' && raw.session_id.trim()
+      ? raw.session_id.trim()
+      : typeof raw.id === 'string' && raw.id.trim()
+        ? raw.id.trim()
+        : null;
+
+  if (!sessionId) return null;
+
+  const recommendedMajors = Array.isArray(raw.recommended_majors)
+    ? raw.recommended_majors
+        .filter(
+          (item) =>
+            isPlainObject(item) &&
+            typeof item.major === 'string' &&
+            item.major.trim().length > 0
+        )
+        .map((item, idx) => ({
+          rank:
+            typeof item.rank === 'number' && Number.isFinite(item.rank)
+              ? item.rank
+              : idx + 1,
+          major: item.major.trim(),
+          field:
+            typeof item.field === 'string' && item.field.trim()
+              ? item.field.trim()
+              : '',
+        }))
+    : [];
+
+  const topCategories = Array.isArray(raw.top_categories)
+    ? raw.top_categories
+        .filter((cat) => typeof cat === 'string' && cat.trim().length > 0)
+        .map((cat) => cat.trim())
+    : [];
+
+  return {
+    session_id: sessionId,
+    participant_code:
+      typeof raw.participant_code === 'string' ? raw.participant_code : '',
+    full_name: typeof raw.full_name === 'string' ? raw.full_name : '',
+    status: typeof raw.status === 'string' ? raw.status : 'in_progress',
+    ai_status:
+      typeof raw.ai_status === 'string' && raw.ai_status.trim()
+        ? raw.ai_status.trim()
+        : null,
+    released: Boolean(raw.released),
+    top_categories: topCategories,
+    recommended_majors: recommendedMajors,
+    review_status:
+      typeof raw.review_status === 'string' && raw.review_status.trim()
+        ? raw.review_status.trim()
+        : null,
+    review_outdated: Boolean(raw.review_outdated),
+    created_at: typeof raw.created_at === 'string' ? raw.created_at : null,
+  };
+}
+
+/**
+ * Normalisasi payload GET /api/v1/admin/sessions/:id sesuai kontrak backend aktual.
+ */
+export function normalizeSessionDetail(raw, listContext = null) {
+  if (!isPlainObject(raw)) return null;
+
+  const sessionId =
+    typeof raw.session_id === 'string' && raw.session_id.trim()
+      ? raw.session_id.trim()
+      : typeof raw.id === 'string' && raw.id.trim()
+        ? raw.id.trim()
+        : null;
+
+  if (!sessionId) return null;
+
+  const participant = isPlainObject(raw.participant)
+    ? {
+        participant_code:
+          typeof raw.participant.participant_code === 'string'
+            ? raw.participant.participant_code
+            : '',
+        full_name:
+          typeof raw.participant.full_name === 'string'
+            ? raw.participant.full_name
+            : '',
+      }
+    : { participant_code: '', full_name: '' };
+
+  const scores = Array.isArray(raw.scores)
+    ? raw.scores
+        .filter(
+          (item) =>
+            isPlainObject(item) &&
+            typeof item.category === 'string' &&
+            item.category.trim().length > 0
+        )
+        .map((item) => ({
+          category: item.category.trim(),
+          name:
+            typeof item.name === 'string' && item.name.trim()
+              ? item.name.trim()
+              : item.category.trim(),
+          domain: item.domain === 'interest' ? 'interest' : 'talent',
+          score:
+            typeof item.score === 'number' && Number.isFinite(item.score)
+              ? item.score
+              : 0,
+          max_score:
+            typeof item.max_score === 'number' && Number.isFinite(item.max_score)
+              ? item.max_score
+              : 0,
+          is_top: Boolean(item.is_top),
+        }))
+    : [];
+
+  const rawAi = isPlainObject(raw.ai) ? raw.ai : {};
+  const review = extractSessionReview(raw);
+  const reviewOutdated =
+    typeof listContext?.review_outdated === 'boolean'
+      ? listContext.review_outdated
+      : Boolean(raw.review_outdated ?? rawAi.review_outdated);
+
+  const normalized = {
+    session_id: sessionId,
+    status: typeof raw.status === 'string' ? raw.status : 'in_progress',
+    created_at: typeof raw.created_at === 'string' ? raw.created_at : null,
+    result_released_at:
+      typeof raw.result_released_at === 'string' && raw.result_released_at.trim()
+        ? raw.result_released_at
+        : null,
+    participant,
+    scores,
+    top_categories: deriveTopCategories({ ...raw, scores }),
+    ai: {
+      latest_status:
+        typeof rawAi.latest_status === 'string' && rawAi.latest_status.trim()
+          ? rawAi.latest_status.trim()
+          : null,
+      error_code:
+        typeof rawAi.error_code === 'string' && rawAi.error_code.trim()
+          ? rawAi.error_code.trim()
+          : null,
+      draft: isPlainObject(rawAi.draft) ? rawAi.draft : null,
+    },
+    review,
+    review_outdated: reviewOutdated,
+  };
+
+  return normalized;
 }
 
 /**
@@ -49,21 +445,21 @@ export function computeScorePercentage(score, maxScore) {
  * bisa langsung menyunting kalimat interpretasi & rekomendasi jurusan.
  */
 export function buildFinalTextFromDraft(draft) {
-  if (!draft) return '';
+  const parsed = parseAiDraft(draft);
+  if (!parsed) return '';
+
   const sections = [];
 
-  if (draft.interpretation) {
-    sections.push(draft.interpretation.trim());
+  if (parsed.summary) {
+    sections.push(parsed.summary);
   }
 
-  if (Array.isArray(draft.recommendations) && draft.recommendations.length > 0) {
-    const recLines = draft.recommendations
-      .slice()
-      .sort((a, b) => a.rank - b.rank)
-      .map(
-        (item) =>
-          `${item.rank}. ${item.major} (${item.field}): ${item.reason}`
-      );
+  if (parsed.recommendations.length > 0) {
+    const recLines = parsed.recommendations.map((item) => {
+      const fieldSuffix = item.field ? ` (${item.field})` : '';
+      const reasonSuffix = item.reason ? `: ${item.reason}` : '';
+      return `${item.rank}. ${item.major}${fieldSuffix}${reasonSuffix}`;
+    });
     sections.push(`Rekomendasi Jurusan:\n${recLines.join('\n')}`);
   }
 
