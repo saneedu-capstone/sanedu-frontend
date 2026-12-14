@@ -56,6 +56,10 @@ const UNAVAILABLE_SESSIONS_SUMMARY = {
   in_progress: null,
 };
 
+const AI_POLL_INTERVAL_MS = 3000;
+const AI_POLL_MAX_ATTEMPTS = 40;
+const AI_POLL_MAX_CONSECUTIVE_ERRORS = 3;
+
 const AUTH_LOADING_MESSAGES = [
   'Memverifikasi sesi dan hak akses konsultan...',
   'Menghubungkan ke layanan autentikasi Sanedu...',
@@ -103,14 +107,22 @@ export default function AdminDashboard({
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [isSavingReview, setIsSavingReview] = useState(false);
   const [isReleasing, setIsReleasing] = useState(false);
+  const [aiPollingPausedReason, setAiPollingPausedReason] = useState(null);
+  const [isRefreshingAiStatus, setIsRefreshingAiStatus] = useState(false);
 
-  // Refs untuk mencegah race condition (response lama menimpa request terbaru)
+  // Refs untuk mencegah race condition, duplicate submit, dan stale response saat drawer ditutup
   const sessionsAbortRef = useRef(null);
   const sessionsRequestIdRef = useRef(0);
+  const sessionFiltersRef = useRef(sessionFilters);
   const summaryAbortRef = useRef(null);
   const detailAbortRef = useRef(null);
   const detailRequestIdRef = useRef(0);
   const lastOpenedSessionRef = useRef(null);
+  const drawerOpenRef = useRef(false);
+  const activeSessionIdRef = useRef(null);
+  const regeneratingRef = useRef(false);
+  const savingReviewRef = useRef(false);
+  const releasingRef = useRef(false);
 
   // Module 2: Kelola Pengguna
   const [userFilters, setUserFilters] = useState(DEFAULT_USER_FILTERS);
@@ -332,12 +344,140 @@ export default function AdminDashboard({
     };
   }, [authStatus, sessionFilters, fetchSessions]);
 
+  // Jaga referensi filter terbaru agar callback polling/mutasi tidak stale
+  useEffect(() => {
+    sessionFiltersRef.current = sessionFilters;
+  }, [sessionFilters]);
+
   // Bersihkan request detail saat unmount
   useEffect(() => {
     return () => {
+      drawerOpenRef.current = false;
+      activeSessionIdRef.current = null;
       detailAbortRef.current?.abort();
     };
   }, []);
+
+  const polledSessionId = selectedSession?.session_id || null;
+  const polledAiStatus = selectedSession?.ai?.latest_status || null;
+  const isAiPollingActive =
+    authStatus === 'authenticated' &&
+    drawerOpen &&
+    Boolean(polledSessionId) &&
+    polledAiStatus === 'pending' &&
+    !aiPollingPausedReason;
+
+  // Polling bounded setiap 3 detik saat ai.latest_status === 'pending' dan drawer terbuka
+  useEffect(() => {
+    if (!isAiPollingActive || !polledSessionId) return undefined;
+
+    let cancelled = false;
+    let attempts = 0;
+    let consecutiveErrors = 0;
+    let timerId = null;
+    let activeController = null;
+
+    const scheduleNext = (delayMs) => {
+      if (cancelled) return;
+      timerId = setTimeout(runPollTick, delayMs);
+    };
+
+    const runPollTick = async () => {
+      if (
+        cancelled ||
+        !drawerOpenRef.current ||
+        activeSessionIdRef.current !== polledSessionId
+      ) {
+        return;
+      }
+
+      attempts += 1;
+      const controller = new AbortController();
+      activeController = controller;
+
+      try {
+        const listContext =
+          lastOpenedSessionRef.current?.sessionId === polledSessionId
+            ? lastOpenedSessionRef.current.listItem
+            : null;
+        const fresh = await getAdminSessionDetail(polledSessionId, {
+          signal: controller.signal,
+          listContext,
+        });
+
+        if (
+          cancelled ||
+          controller.signal.aborted ||
+          !drawerOpenRef.current ||
+          activeSessionIdRef.current !== polledSessionId
+        ) {
+          return;
+        }
+
+        consecutiveErrors = 0;
+        setSelectedSession(fresh);
+
+        const nextStatus = fresh.ai?.latest_status;
+        if (nextStatus === 'ready') {
+          toast.success('Draf analisis AI telah siap ditinjau.');
+          fetchSessions(sessionFiltersRef.current);
+          return;
+        }
+
+        if (nextStatus === 'failed') {
+          const errCode = fresh.ai?.error_code || 'AI_GENERATION_FAILED';
+          toast.error(`Proses generate AI gagal (${errCode}).`);
+          fetchSessions(sessionFiltersRef.current);
+          return;
+        }
+
+        if (attempts >= AI_POLL_MAX_ATTEMPTS) {
+          setAiPollingPausedReason(
+            'Proses AI membutuhkan waktu lebih lama dari biasanya. Klik Periksa Status untuk mengecek kembali.'
+          );
+          return;
+        }
+
+        scheduleNext(AI_POLL_INTERVAL_MS);
+      } catch (error) {
+        if (
+          cancelled ||
+          controller.signal.aborted ||
+          error?.name === 'AbortError'
+        ) {
+          return;
+        }
+
+        if (error instanceof SaneduApiError && error.status === 401) {
+          return;
+        }
+
+        consecutiveErrors += 1;
+        if (consecutiveErrors >= AI_POLL_MAX_CONSECUTIVE_ERRORS) {
+          setAiPollingPausedReason(
+            error instanceof SaneduApiError && error.code === 'RATE_LIMITED'
+              ? 'Pemantauan otomatis dijeda sementara karena batas permintaan API tercapai.'
+              : 'Pemantauan otomatis dijeda karena gangguan koneksi ke server.'
+          );
+          return;
+        }
+
+        const backoffMs =
+          error instanceof SaneduApiError && error.code === 'RATE_LIMITED'
+            ? Math.min(24000, 6000 * 2 ** (consecutiveErrors - 1))
+            : Math.min(20000, 5000 * 2 ** (consecutiveErrors - 1));
+        scheduleNext(backoffMs);
+      }
+    };
+
+    scheduleNext(AI_POLL_INTERVAL_MS);
+
+    return () => {
+      cancelled = true;
+      if (timerId !== null) clearTimeout(timerId);
+      activeController?.abort();
+    };
+  }, [isAiPollingActive, polledSessionId, fetchSessions]);
 
   // Re-fetch users hanya setelah autentikasi terverifikasi & saat berpindah ke tab users
   useEffect(() => {
@@ -371,10 +511,13 @@ export default function AdminDashboard({
     detailAbortRef.current = controller;
     const requestId = ++detailRequestIdRef.current;
     lastOpenedSessionRef.current = { sessionId, listItem };
+    drawerOpenRef.current = true;
+    activeSessionIdRef.current = sessionId;
 
     setDrawerOpen(true);
     setLoadingDetail(true);
     setDetailError(null);
+    setAiPollingPausedReason(null);
     setSelectedSession(null);
 
     try {
@@ -382,13 +525,24 @@ export default function AdminDashboard({
         signal: controller.signal,
         listContext: listItem,
       });
-      if (controller.signal.aborted || requestId !== detailRequestIdRef.current) {
+      if (
+        controller.signal.aborted ||
+        requestId !== detailRequestIdRef.current ||
+        !drawerOpenRef.current ||
+        activeSessionIdRef.current !== sessionId
+      ) {
         return;
       }
       setSelectedSession(detail);
     } catch (error) {
       if (controller.signal.aborted || error?.name === 'AbortError') return;
-      if (requestId !== detailRequestIdRef.current) return;
+      if (
+        requestId !== detailRequestIdRef.current ||
+        !drawerOpenRef.current ||
+        activeSessionIdRef.current !== sessionId
+      ) {
+        return;
+      }
       setDetailError(error?.message || 'Gagal memuat detail sesi asesmen.');
       notifyApiError(error, 'Gagal memuat detail sesi.');
     } finally {
@@ -399,9 +553,12 @@ export default function AdminDashboard({
   }, []);
 
   const handleCloseDetailDrawer = useCallback(() => {
+    drawerOpenRef.current = false;
+    activeSessionIdRef.current = null;
     detailAbortRef.current?.abort();
     setDrawerOpen(false);
     setDetailError(null);
+    setAiPollingPausedReason(null);
   }, []);
 
   const handleRetrySessionDetail = useCallback(() => {
@@ -411,49 +568,233 @@ export default function AdminDashboard({
     }
   }, [handleOpenSessionDetail]);
 
-  const handleRegenerateAi = async (sessionId) => {
-    setIsRegenerating(true);
+  const refetchSessionDetailAfterMutation = useCallback(
+    async (sessionId, listContext = null) => {
+      if (
+        !sessionId ||
+        !drawerOpenRef.current ||
+        activeSessionIdRef.current !== sessionId
+      ) {
+        return { ok: false, skipped: true };
+      }
+
+      detailAbortRef.current?.abort();
+      const controller = new AbortController();
+      detailAbortRef.current = controller;
+      const requestId = ++detailRequestIdRef.current;
+
+      try {
+        const fresh = await getAdminSessionDetail(sessionId, {
+          signal: controller.signal,
+          listContext,
+        });
+        if (
+          controller.signal.aborted ||
+          requestId !== detailRequestIdRef.current ||
+          !drawerOpenRef.current ||
+          activeSessionIdRef.current !== sessionId
+        ) {
+          return { ok: false, skipped: true };
+        }
+        setSelectedSession(fresh);
+        setDetailError(null);
+        return { ok: true, skipped: false, detail: fresh };
+      } catch (error) {
+        if (controller.signal.aborted || error?.name === 'AbortError') {
+          return { ok: false, skipped: true };
+        }
+        return { ok: false, skipped: false, error };
+      }
+    },
+    []
+  );
+
+  const handleRefreshAiStatus = useCallback(async () => {
+    const targetId = activeSessionIdRef.current;
+    if (!targetId || isRefreshingAiStatus) return;
+
+    setIsRefreshingAiStatus(true);
+    setAiPollingPausedReason(null);
     try {
-      const updated = await regenerateSessionAi(sessionId);
-      setSelectedSession(updated);
-      toast.success('Draf analisis AI berhasil diperbarui.');
-      await fetchSessions(sessionFilters);
+      const listContext =
+        lastOpenedSessionRef.current?.sessionId === targetId
+          ? lastOpenedSessionRef.current.listItem
+          : null;
+      const result = await refetchSessionDetailAfterMutation(
+        targetId,
+        listContext
+      );
+      if (result.ok) {
+        const nextStatus = result.detail?.ai?.latest_status;
+        if (nextStatus === 'ready') {
+          toast.success('Draf analisis AI telah siap ditinjau.');
+          fetchSessions(sessionFiltersRef.current);
+        } else if (nextStatus === 'failed') {
+          toast.error(
+            `Proses generate AI gagal (${result.detail?.ai?.error_code || 'AI_GENERATION_FAILED'}).`
+          );
+          fetchSessions(sessionFiltersRef.current);
+        } else {
+          toast.info('AI masih memproses draf analisis...');
+        }
+      } else if (!result.skipped) {
+        notifyApiError(result.error, 'Gagal memeriksa status terbaru AI.');
+      }
+    } finally {
+      setIsRefreshingAiStatus(false);
+    }
+  }, [isRefreshingAiStatus, refetchSessionDetailAfterMutation, fetchSessions]);
+
+  const handleRegenerateAi = async (sessionId) => {
+    if (regeneratingRef.current || !sessionId) return false;
+    regeneratingRef.current = true;
+    setIsRegenerating(true);
+    setAiPollingPausedReason(null);
+
+    try {
+      const hasExistingReview = Boolean(selectedSession?.review);
+      await regenerateSessionAi(sessionId);
+
+      const nextListContext = { review_outdated: hasExistingReview };
+      if (lastOpenedSessionRef.current?.sessionId === sessionId) {
+        lastOpenedSessionRef.current = {
+          sessionId,
+          listItem: {
+            ...(lastOpenedSessionRef.current.listItem || {}),
+            ...nextListContext,
+          },
+        };
+      }
+
+      const refetch = await refetchSessionDetailAfterMutation(
+        sessionId,
+        nextListContext
+      );
+
+      if (refetch.ok) {
+        if (refetch.detail?.ai?.latest_status === 'pending') {
+          toast.info(
+            'Permintaan generate ulang AI diterima dan sedang diproses...'
+          );
+        } else {
+          toast.success('Draf analisis AI berhasil diperbarui.');
+        }
+      } else if (refetch.skipped) {
+        toast.info(
+          'Permintaan generate ulang AI diterima dan sedang diproses.'
+        );
+      } else {
+        toast.warning(
+          'Permintaan generate AI berhasil diterima, namun detail sesi terbaru belum dapat dimuat. Silakan muat ulang.'
+        );
+      }
+
+      fetchSessions(sessionFiltersRef.current);
+      return true;
     } catch (error) {
       notifyApiError(error, 'Gagal melakukan generate ulang AI.');
+      return false;
     } finally {
+      regeneratingRef.current = false;
       setIsRegenerating(false);
     }
   };
 
   const handleSaveReview = async (recommendationId, payload) => {
+    if (savingReviewRef.current || !recommendationId) return false;
+    const targetSessionId =
+      activeSessionIdRef.current || selectedSession?.session_id || null;
+
+    savingReviewRef.current = true;
     setIsSavingReview(true);
+
     try {
-      const updated = await reviewRecommendation(recommendationId, payload);
-      setSelectedSession(updated);
+      await reviewRecommendation(recommendationId, payload);
+
       const labelMap = {
-        approved: 'Draf disetujui',
-        edited: 'Teks akhir hasil suntingan disimpan',
-        rejected: 'Draf ditandai ditolak',
+        approved: 'Draf disetujui dan tinjauan disimpan.',
+        edited: 'Teks akhir hasil suntingan berhasil disimpan.',
+        rejected: 'Draf ditandai ditolak.',
       };
-      toast.success(labelMap[payload.status] || 'Tinjauan berhasil disimpan.');
-      await fetchSessions(sessionFilters);
+
+      if (targetSessionId) {
+        if (lastOpenedSessionRef.current?.sessionId === targetSessionId) {
+          lastOpenedSessionRef.current = {
+            sessionId: targetSessionId,
+            listItem: {
+              ...(lastOpenedSessionRef.current.listItem || {}),
+              review_outdated: false,
+            },
+          };
+        }
+
+        const refetch = await refetchSessionDetailAfterMutation(
+          targetSessionId,
+          { review_outdated: false }
+        );
+
+        if (!refetch.ok && !refetch.skipped) {
+          toast.warning(
+            'Tinjauan berhasil disimpan di server, namun detail sesi terbaru belum dapat dimuat. Silakan muat ulang.'
+          );
+        } else {
+          toast.success(labelMap[payload.status] || 'Tinjauan berhasil disimpan.');
+        }
+      } else {
+        toast.success(labelMap[payload.status] || 'Tinjauan berhasil disimpan.');
+      }
+
+      fetchSessions(sessionFiltersRef.current);
+      fetchSessionsSummary();
+      return true;
     } catch (error) {
       notifyApiError(error, 'Gagal menyimpan tinjauan konsultan.');
+      return false;
     } finally {
+      savingReviewRef.current = false;
       setIsSavingReview(false);
     }
   };
 
   const handleReleaseSession = async (sessionId) => {
+    if (releasingRef.current || !sessionId) return false;
+    releasingRef.current = true;
     setIsReleasing(true);
+
     try {
-      const updated = await releaseSessionResult(sessionId);
-      setSelectedSession(updated);
-      toast.success('Hasil asesmen berhasil dirilis ke akun siswa.');
-      await fetchSessions(sessionFilters);
+      const releaseRes = await releaseSessionResult(sessionId);
+
+      const refetch = await refetchSessionDetailAfterMutation(sessionId);
+      if (!refetch.ok && !refetch.skipped) {
+        if (
+          drawerOpenRef.current &&
+          activeSessionIdRef.current === sessionId
+        ) {
+          setSelectedSession((prev) =>
+            prev && prev.session_id === sessionId
+              ? {
+                  ...prev,
+                  status: 'reviewed',
+                  result_released_at: releaseRes.result_released_at,
+                }
+              : prev
+          );
+        }
+        toast.warning(
+          'Hasil asesmen berhasil dirilis, namun detail sesi terbaru belum dapat dimuat. Silakan muat ulang.'
+        );
+      } else {
+        toast.success('Hasil asesmen berhasil dirilis ke akun siswa.');
+      }
+
+      fetchSessions(sessionFiltersRef.current);
+      fetchSessionsSummary();
+      return true;
     } catch (error) {
       notifyApiError(error, 'Gagal merilis hasil ke siswa.');
+      return false;
     } finally {
+      releasingRef.current = false;
       setIsReleasing(false);
     }
   };
@@ -676,8 +1017,12 @@ export default function AdminDashboard({
         isRegenerating={isRegenerating}
         isSavingReview={isSavingReview}
         isReleasing={isReleasing}
+        isAiPolling={isAiPollingActive}
+        aiPollingPausedReason={aiPollingPausedReason}
+        isRefreshingAiStatus={isRefreshingAiStatus}
         onClose={handleCloseDetailDrawer}
         onRetry={handleRetrySessionDetail}
+        onRefreshAiStatus={handleRefreshAiStatus}
         onRegenerate={handleRegenerateAi}
         onSaveReview={handleSaveReview}
         onRelease={handleReleaseSession}

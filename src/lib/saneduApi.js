@@ -646,14 +646,54 @@ export async function getAdminSessionDetail(sessionId, options = {}) {
 }
 
 export async function regenerateSessionAi(sessionId) {
-  if (!USE_MOCK_API) {
-    return apiRequest(`/admin/sessions/${sessionId}/regenerate`, {
-      method: 'POST',
+  const safeSessionId =
+    typeof sessionId === 'string' ? sessionId.trim() : '';
+  if (
+    !safeSessionId ||
+    safeSessionId === 'undefined' ||
+    safeSessionId === 'null'
+  ) {
+    throw new SaneduApiError({
+      status: 400,
+      code: 'INVALID_INPUT',
+      message: 'ID sesi tidak valid untuk generate ulang AI.',
     });
   }
 
+  if (!USE_MOCK_API) {
+    const res = await apiRequest(
+      `/admin/sessions/${encodeURIComponent(safeSessionId)}/regenerate`,
+      {
+        method: 'POST',
+      }
+    );
+
+    if (
+      !res ||
+      typeof res !== 'object' ||
+      typeof res.recommendation_id !== 'string' ||
+      !res.recommendation_id.trim()
+    ) {
+      throw new SaneduApiError({
+        status: 500,
+        code: 'INVALID_RESPONSE',
+        message: 'Respons permintaan generate AI dari server tidak valid.',
+      });
+    }
+
+    return {
+      recommendation_id: res.recommendation_id.trim(),
+      status:
+        typeof res.status === 'string' && res.status.trim()
+          ? res.status.trim()
+          : 'pending',
+    };
+  }
+
   await delay(650);
-  const session = mockSessionsStore.find((item) => item.id === sessionId);
+  const session = mockSessionsStore.find(
+    (item) => item.id === safeSessionId || item.session_id === safeSessionId
+  );
   if (!session) {
     throw new SaneduApiError({
       status: 404,
@@ -677,9 +717,9 @@ export async function regenerateSessionAi(sessionId) {
   }
   if (session.status === 'in_progress') {
     throw new SaneduApiError({
-      status: 400,
-      code: 'INVALID_INPUT',
-      message: 'Sesi tes masih berjalan sehingga belum dapat diproses AI.',
+      status: 409,
+      code: 'SESSION_NOT_SCORED',
+      message: SANEDU_ERROR_MESSAGES.SESSION_NOT_SCORED,
     });
   }
 
@@ -726,6 +766,7 @@ export async function regenerateSessionAi(sessionId) {
     ];
 
   const refreshedInterpretation = `Pembaruan analisis (${mockSequenceCounter}): Peserta memperlihatkan keunggulan utama pada ${topTalent ? `${topTalent.name} (${topTalent.category})` : 'penalaran analitis'} dan minat dominan ${topInterest ? `${topInterest.name} (${topInterest.category})` : 'investigatif'}. Kombinasi skor ini mengindikasikan kesiapan kuat untuk studi terapan yang menuntut konsistensi analitis, kemandirian belajar, serta pengembangan proyek nyata.`;
+  const nextRecommendationId = `rec_${session.id}_v${mockSequenceCounter}`;
 
   session.ai = {
     ...session.ai,
@@ -733,7 +774,7 @@ export async function regenerateSessionAi(sessionId) {
     error_code: null,
     review_outdated: hadReview,
     draft: {
-      recommendation_id: `rec_${session.id}_v${mockSequenceCounter}`,
+      recommendation_id: nextRecommendationId,
       model_name: 'gemini-2.5-pro',
       prompt_version: 'v0.2.5',
       created_at: nowIso,
@@ -748,25 +789,82 @@ export async function regenerateSessionAi(sessionId) {
     field: rec.field,
   }));
 
-  return cloneData(session);
+  return {
+    recommendation_id: nextRecommendationId,
+    status: 'pending',
+  };
 }
 
 export async function reviewRecommendation(
   recommendationId,
-  { status, final_text }
+  { status, final_text } = {}
 ) {
+  const safeRecId =
+    typeof recommendationId === 'string' ? recommendationId.trim() : '';
+  if (!safeRecId || safeRecId === 'undefined' || safeRecId === 'null') {
+    throw new SaneduApiError({
+      status: 400,
+      code: 'INVALID_INPUT',
+      message: 'ID rekomendasi AI tidak valid untuk ditinjau.',
+    });
+  }
+
+  if (!['approved', 'edited', 'rejected'].includes(status)) {
+    throw new SaneduApiError({
+      status: 422,
+      code: 'INVALID_INPUT',
+      message: 'Status review tidak valid.',
+    });
+  }
+
+  const trimmedText = typeof final_text === 'string' ? final_text.trim() : '';
+  if (
+    status !== 'rejected' &&
+    (trimmedText.length < 1 || trimmedText.length > 4000)
+  ) {
+    throw new SaneduApiError({
+      status: 422,
+      code: 'INVALID_INPUT',
+      message: 'Teks akhir wajib diisi antara 1 hingga 4000 karakter.',
+    });
+  }
+
   if (!USE_MOCK_API) {
     const payload =
-      status === 'rejected' ? { status } : { status, final_text };
-    return apiRequest(`/admin/recommendations/${recommendationId}/review`, {
-      method: 'POST',
-      body: payload,
-    });
+      status === 'rejected'
+        ? { status: 'rejected' }
+        : { status, final_text: trimmedText };
+    const res = await apiRequest(
+      `/admin/recommendations/${encodeURIComponent(safeRecId)}/review`,
+      {
+        method: 'POST',
+        body: payload,
+      }
+    );
+
+    if (
+      !res ||
+      typeof res !== 'object' ||
+      typeof res.review_id !== 'string' ||
+      !res.review_id.trim()
+    ) {
+      throw new SaneduApiError({
+        status: 500,
+        code: 'INVALID_RESPONSE',
+        message: 'Respons penyimpanan tinjauan dari server tidak valid.',
+      });
+    }
+
+    return {
+      review_id: res.review_id.trim(),
+      status: res.status || status,
+      reviewed_at: res.reviewed_at || null,
+    };
   }
 
   await delay(260);
   const session = mockSessionsStore.find(
-    (item) => item.ai?.draft?.recommendation_id === recommendationId
+    (item) => item.ai?.draft?.recommendation_id === safeRecId
   );
 
   if (!session) {
@@ -785,46 +883,75 @@ export async function reviewRecommendation(
     });
   }
 
-  if (!['approved', 'edited', 'rejected'].includes(status)) {
-    throw new SaneduApiError({
-      status: 400,
-      code: 'INVALID_INPUT',
-      message: 'Status review tidak valid.',
-    });
-  }
-
-  const trimmedText = typeof final_text === 'string' ? final_text.trim() : '';
-  if (status !== 'rejected' && (trimmedText.length < 1 || trimmedText.length > 4000)) {
-    throw new SaneduApiError({
-      status: 400,
-      code: 'INVALID_INPUT',
-      message: 'Teks akhir wajib diisi antara 1 hingga 4000 karakter.',
-    });
-  }
-
   const nowIso = new Date().toISOString();
+  const reviewId = `rev_${safeRecId}`;
   session.ai.review_status = status;
   session.ai.review_outdated = false;
   session.ai.review = {
-    recommendation_id: recommendationId,
+    review_id: reviewId,
+    recommendation_id: safeRecId,
     status,
     final_text: status === 'rejected' ? null : trimmedText,
     reviewed_by: MOCK_AUTH_ME_RESPONSE.email,
     reviewed_at: nowIso,
   };
 
-  return cloneData(session);
+  return {
+    review_id: reviewId,
+    status,
+    reviewed_at: nowIso,
+  };
 }
 
 export async function releaseSessionResult(sessionId) {
-  if (!USE_MOCK_API) {
-    return apiRequest(`/admin/sessions/${sessionId}/release`, {
-      method: 'POST',
+  const safeSessionId =
+    typeof sessionId === 'string' ? sessionId.trim() : '';
+  if (
+    !safeSessionId ||
+    safeSessionId === 'undefined' ||
+    safeSessionId === 'null'
+  ) {
+    throw new SaneduApiError({
+      status: 400,
+      code: 'INVALID_INPUT',
+      message: 'ID sesi tidak valid untuk dirilis.',
     });
   }
 
+  if (!USE_MOCK_API) {
+    const res = await apiRequest(
+      `/admin/sessions/${encodeURIComponent(safeSessionId)}/release`,
+      {
+        method: 'POST',
+      }
+    );
+
+    if (
+      !res ||
+      typeof res !== 'object' ||
+      typeof res.result_released_at !== 'string' ||
+      !res.result_released_at.trim()
+    ) {
+      throw new SaneduApiError({
+        status: 500,
+        code: 'INVALID_RESPONSE',
+        message: 'Respons rilis hasil dari server tidak valid.',
+      });
+    }
+
+    return {
+      session_id:
+        typeof res.session_id === 'string' && res.session_id.trim()
+          ? res.session_id.trim()
+          : safeSessionId,
+      result_released_at: res.result_released_at,
+    };
+  }
+
   await delay(300);
-  const session = mockSessionsStore.find((item) => item.id === sessionId);
+  const session = mockSessionsStore.find(
+    (item) => item.id === safeSessionId || item.session_id === safeSessionId
+  );
   if (!session) {
     throw new SaneduApiError({
       status: 404,
@@ -841,16 +968,20 @@ export async function releaseSessionResult(sessionId) {
   }
   if (session.status === 'in_progress') {
     throw new SaneduApiError({
-      status: 400,
-      code: 'INVALID_INPUT',
-      message: 'Sesi masih berjalan dan belum selesai dinilai.',
+      status: 409,
+      code: 'SESSION_NOT_SCORED',
+      message: SANEDU_ERROR_MESSAGES.SESSION_NOT_SCORED,
     });
   }
 
-  session.result_released_at = new Date().toISOString();
+  const releasedAt = new Date().toISOString();
+  session.result_released_at = releasedAt;
   session.status = 'reviewed';
 
-  return cloneData(session);
+  return {
+    session_id: safeSessionId,
+    result_released_at: releasedAt,
+  };
 }
 
 export async function getUsers({

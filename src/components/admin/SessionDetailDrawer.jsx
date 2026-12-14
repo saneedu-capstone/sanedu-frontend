@@ -140,28 +140,26 @@ function ConsultantReviewPanel({
   const isReleased = Boolean(session?.result_released_at);
   const aiStatus = session?.ai?.latest_status || 'none';
 
-  const [reviewDecision, setReviewDecision] = useState(() => {
-    const existingStatus = review?.status;
-    if (
-      existingStatus &&
-      ['approved', 'edited', 'rejected'].includes(existingStatus)
-    ) {
-      return existingStatus;
-    }
-    return 'approved';
-  });
+  const derivedDecision =
+    review?.status && ['approved', 'edited', 'rejected'].includes(review.status)
+      ? review.status
+      : 'approved';
 
-  const [finalText, setFinalText] = useState(() => {
-    if (typeof review?.final_text === 'string' && review.final_text.trim().length > 0) {
-      return review.final_text;
-    }
-    if (session?.ai?.draft) {
-      return buildFinalTextFromDraft(session.ai.draft);
-    }
-    return '';
-  });
+  const derivedFinalText =
+    typeof review?.final_text === 'string' && review.final_text.trim().length > 0
+      ? review.final_text
+      : session?.ai?.draft
+        ? buildFinalTextFromDraft(session.ai.draft)
+        : '';
 
+  // Override lokal hanya terisi saat pengguna menyunting form, sehingga polling AI
+  // tidak pernah menimpa teks yang sedang diedit maupun mengosongkan form saat simpan gagal.
+  const [editedDecision, setEditedDecision] = useState(null);
+  const [editedFinalText, setEditedFinalText] = useState(null);
   const [confirmingRelease, setConfirmingRelease] = useState(false);
+
+  const reviewDecision = editedDecision ?? derivedDecision;
+  const finalText = editedFinalText ?? derivedFinalText;
 
   const trimmedFinalText = finalText.trim();
   const isFinalTextValid =
@@ -186,16 +184,24 @@ function ConsultantReviewPanel({
     event.preventDefault();
     if (!canSubmitReview || !recommendationId) return;
 
-    await onSaveReview(recommendationId, {
-      status: reviewDecision,
-      final_text: reviewDecision === 'rejected' ? undefined : trimmedFinalText,
-    });
+    const payload =
+      reviewDecision === 'rejected'
+        ? { status: 'rejected' }
+        : { status: reviewDecision, final_text: trimmedFinalText };
+
+    const saved = await onSaveReview(recommendationId, payload);
+    if (saved) {
+      setEditedDecision(null);
+      setEditedFinalText(null);
+    }
   };
 
   const handleConfirmRelease = async () => {
     if (!canRelease || !sessionId) return;
-    await onRelease(sessionId);
-    setConfirmingRelease(false);
+    const released = await onRelease(sessionId);
+    if (released) {
+      setConfirmingRelease(false);
+    }
   };
 
   return (
@@ -261,7 +267,7 @@ function ConsultantReviewPanel({
                     value={value}
                     checked={selected}
                     disabled={isDisabled}
-                    onChange={() => setReviewDecision(value)}
+                    onChange={() => setEditedDecision(value)}
                     className="sr-only"
                   />
                   <div className="flex items-center gap-2">
@@ -319,7 +325,7 @@ function ConsultantReviewPanel({
               value={finalText}
               disabled={isReleased || aiStatus !== 'ready'}
               maxLength={MAX_FINAL_TEXT_LENGTH}
-              onChange={(event) => setFinalText(event.target.value)}
+              onChange={(event) => setEditedFinalText(event.target.value)}
               placeholder="Tulis atau sunting narasi interpretasi dan rekomendasi jurusan akhir untuk siswa..."
               className="min-h-[160px] w-full resize-y rounded-xl border border-slate-200 bg-white p-3.5 text-sm leading-relaxed text-[#0A1931] placeholder:text-[#64748B] focus-visible:border-[#0055CC] focus-visible:outline-2 focus-visible:outline-[#0055CC]/20 disabled:cursor-not-allowed disabled:bg-slate-100/80 disabled:text-[#64748B]"
             />
@@ -332,7 +338,7 @@ function ConsultantReviewPanel({
                 <button
                   type="button"
                   onClick={() =>
-                    setFinalText(buildFinalTextFromDraft(session.ai.draft))
+                    setEditedFinalText(buildFinalTextFromDraft(session.ai.draft))
                   }
                   className="cursor-pointer font-semibold text-[#0055CC] hover:underline"
                 >
@@ -503,8 +509,12 @@ export default function SessionDetailDrawer({
   isRegenerating,
   isSavingReview,
   isReleasing,
+  isAiPolling = false,
+  aiPollingPausedReason = null,
+  isRefreshingAiStatus = false,
   onClose,
   onRetry,
+  onRefreshAiStatus,
   onRegenerate,
   onSaveReview,
   onRelease,
@@ -516,7 +526,6 @@ export default function SessionDetailDrawer({
   const review = useMemo(() => extractSessionReview(session), [session]);
   const topCategories = useMemo(() => deriveTopCategories(session), [session]);
 
-  const recommendationId = parsedDraft?.recommendationId || 'none';
   const isReleased = Boolean(session?.result_released_at);
   const isInProgress = session?.status === 'in_progress';
   const aiStatus = session?.ai?.latest_status || 'none';
@@ -564,9 +573,8 @@ export default function SessionDetailDrawer({
     aiStatus !== 'pending' &&
     !isRegenerating;
 
-  const reviewPanelKey = sessionId
-    ? `${sessionId}-${recommendationId}-${review?.review_id || 'none'}-${review?.reviewed_at || 'none'}-${String(reviewOutdated)}`
-    : 'empty';
+  // Key hanya berdasarkan sessionId agar form review tidak reset/hilang saat polling AI berjalan
+  const reviewPanelKey = sessionId || 'empty';
 
   return (
     <div
@@ -856,21 +864,43 @@ export default function SessionDetailDrawer({
 
               {/* State: Pending */}
               {aiStatus === 'pending' && (
-                <div className="flex items-start gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4">
-                  <Loader2
-                    aria-hidden="true"
-                    className="mt-0.5 size-5 shrink-0 animate-spin text-amber-600"
-                  />
-                  <div>
-                    <p className="text-sm font-bold text-amber-950">
-                      AI Sedang Menyusun Draf Analisis
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-amber-900/80">
-                      Proses inferensi sedang berjalan di backend. Tombol
-                      generate ulang dinonaktifkan sementara hingga proses
-                      selesai.
-                    </p>
+                <div className="flex flex-col justify-between gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4 sm:flex-row sm:items-start">
+                  <div className="flex items-start gap-3">
+                    <Loader2
+                      aria-hidden="true"
+                      className="mt-0.5 size-5 shrink-0 animate-spin text-amber-600"
+                    />
+                    <div>
+                      <p className="text-sm font-bold text-amber-950">
+                        AI Sedang Menyusun Draf Analisis
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-amber-900/80">
+                        {aiPollingPausedReason ||
+                          (isAiPolling
+                            ? 'Proses inferensi sedang berjalan di backend. Status diperiksa otomatis setiap 3 detik.'
+                            : 'Proses inferensi sedang berjalan di backend. Tombol generate ulang dinonaktifkan sementara hingga proses selesai.')}
+                      </p>
+                    </div>
                   </div>
+                  {onRefreshAiStatus && (
+                    <button
+                      type="button"
+                      disabled={isRefreshingAiStatus}
+                      onClick={onRefreshAiStatus}
+                      className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100/60 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        aria-hidden="true"
+                        className={cn(
+                          'size-3.5',
+                          isRefreshingAiStatus && 'animate-spin'
+                        )}
+                      />
+                      <span>
+                        {isRefreshingAiStatus ? 'Memeriksa...' : 'Periksa Status'}
+                      </span>
+                    </button>
+                  )}
                 </div>
               )}
 
