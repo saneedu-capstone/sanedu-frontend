@@ -341,6 +341,7 @@ export default function SessionsModule({
             <input
               ref={searchInputRef}
               type="search"
+              maxLength={150}
               aria-label="Cari nama atau kode peserta"
               placeholder="Cari nama atau kode peserta..."
               value={filters.q}
@@ -638,7 +639,7 @@ export default function SessionsModule({
         {/* Paginasi Minimalis */}
         <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 text-xs text-[#64748B] sm:flex-row">
           <p className="tabular-nums">
-            {meta.total > 0 ? (
+            {meta.total > 0 && sessions.length > 0 ? (
               <>
                 Menampilkan{' '}
                 <span className="font-semibold text-[#0A1931]">

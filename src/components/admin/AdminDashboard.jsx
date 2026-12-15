@@ -660,8 +660,10 @@ export default function AdminDashboard({
             `Proses generate AI gagal (${result.detail?.ai?.error_code || 'AI_GENERATION_FAILED'}).`
           );
           fetchSessions(sessionFiltersRef.current);
-        } else {
+        } else if (nextStatus === 'pending') {
           toast.info('AI masih memproses draf analisis...');
+        } else {
+          toast.info('Draf analisis AI belum tersedia.');
         }
       } else if (!result.skipped) {
         notifyApiError(result.error, 'Gagal memeriksa status terbaru AI.');
@@ -698,12 +700,21 @@ export default function AdminDashboard({
       );
 
       if (refetch.ok) {
-        if (refetch.detail?.ai?.latest_status === 'pending') {
+        const nextStatus = refetch.detail?.ai?.latest_status;
+        if (nextStatus === 'pending') {
           toast.info(
             'Permintaan generate ulang AI diterima dan sedang diproses...'
           );
-        } else {
+        } else if (nextStatus === 'failed') {
+          const errCode =
+            refetch.detail?.ai?.error_code || 'AI_GENERATION_FAILED';
+          toast.error(`Proses generate AI gagal (${errCode}).`);
+        } else if (nextStatus === 'ready') {
           toast.success('Draf analisis AI berhasil diperbarui.');
+        } else {
+          toast.info(
+            'Permintaan generate ulang AI diterima dan sedang diproses.'
+          );
         }
       } else if (refetch.skipped) {
         toast.info(

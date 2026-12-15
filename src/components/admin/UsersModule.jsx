@@ -831,6 +831,7 @@ export default function UsersModule({
               <input
                 ref={searchRef}
                 type="search"
+                maxLength={150}
                 aria-label="Cari nama lengkap atau email pengguna"
                 placeholder="Cari nama lengkap atau email..."
                 value={filters.q}

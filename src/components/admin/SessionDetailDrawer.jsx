@@ -32,6 +32,7 @@ import {
   formatShortDate,
   parseAiDraft,
 } from '@/lib/consultantFormatters';
+import { SANEDU_ERROR_MESSAGES } from '@/lib/saneduApi';
 import { SessionDetailSkeleton } from '@/components/loading';
 import { cn } from '@/lib/utils';
 
@@ -247,7 +248,11 @@ function ConsultantReviewPanel({
           {REVIEW_DECISION_OPTIONS.map(
             ({ value, label, description, icon: Icon }) => {
               const selected = reviewDecision === value;
-              const isDisabled = isReleased || aiStatus !== 'ready';
+              const isDisabled =
+                isReleased ||
+                aiStatus !== 'ready' ||
+                !recommendationId ||
+                isSavingReview;
               return (
                 <label
                   key={value}
@@ -323,7 +328,12 @@ function ConsultantReviewPanel({
             <textarea
               id="consultant-final-text"
               value={finalText}
-              disabled={isReleased || aiStatus !== 'ready'}
+              disabled={
+                isReleased ||
+                aiStatus !== 'ready' ||
+                !recommendationId ||
+                isSavingReview
+              }
               maxLength={MAX_FINAL_TEXT_LENGTH}
               onChange={(event) => setEditedFinalText(event.target.value)}
               placeholder="Tulis atau sunting narasi interpretasi dan rekomendasi jurusan akhir untuk siswa..."
@@ -845,7 +855,7 @@ export default function SessionDetailDrawer({
               </div>
 
               {/* Peringatan review_outdated */}
-              {reviewOutdated && (
+              {reviewOutdated && !isReleased && (
                 <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900">
                   <AlertTriangle
                     aria-hidden="true"
@@ -922,6 +932,12 @@ export default function SessionDetailDrawer({
                           {session.ai?.error_code || 'AI_GENERATION_FAILED'}
                         </code>
                       </p>
+                      {session.ai?.error_code &&
+                        SANEDU_ERROR_MESSAGES[session.ai.error_code] && (
+                          <p className="mt-1 text-xs leading-relaxed text-rose-800/90">
+                            {SANEDU_ERROR_MESSAGES[session.ai.error_code]}
+                          </p>
+                        )}
                     </div>
                   </div>
                   <button
@@ -960,9 +976,9 @@ export default function SessionDetailDrawer({
                               <span className="text-[11px] font-medium text-[#64748B]">
                                 Dominan:
                               </span>
-                              {parsedDraft.dominantDimensions.map((dim) => (
+                              {parsedDraft.dominantDimensions.map((dim, idx) => (
                                 <span
-                                  key={dim}
+                                  key={`${dim}-${idx}`}
                                   className="rounded-md bg-white/90 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#0055CC]"
                                 >
                                   {dim}
@@ -1025,9 +1041,9 @@ export default function SessionDetailDrawer({
 
                       {parsedDraft.recommendations.length > 0 ? (
                         <ol className="space-y-2.5">
-                          {parsedDraft.recommendations.map((rec) => (
+                          {parsedDraft.recommendations.map((rec, idx) => (
                             <li
-                              key={`${rec.rank}-${rec.major}`}
+                              key={`${rec.rank}-${rec.major}-${idx}`}
                               className="flex items-start gap-3 rounded-2xl border border-slate-200/80 bg-white p-4"
                             >
                               <span
@@ -1061,9 +1077,9 @@ export default function SessionDetailDrawer({
                                     <span className="text-[11px] font-medium text-[#64748B]">
                                       Dimensi terkait:
                                     </span>
-                                    {rec.related_dimensions.map((dim) => (
+                                    {rec.related_dimensions.map((dim, dimIdx) => (
                                       <span
-                                        key={dim}
+                                        key={`${dim}-${dimIdx}`}
                                         className="rounded-md bg-[#EBF3FF] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0055CC]"
                                       >
                                         {dim}

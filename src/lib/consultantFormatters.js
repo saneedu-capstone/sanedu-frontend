@@ -301,6 +301,8 @@ export function parseAiDraft(draft) {
   const isMalformedOutput =
     !summary && recommendations.length === 0 && dimensionNotes.length === 0;
 
+  const meta = isPlainObject(output?.meta) ? output.meta : null;
+
   return {
     recommendationId:
       typeof draft.recommendation_id === 'string' && draft.recommendation_id.trim()
@@ -309,19 +311,27 @@ export function parseAiDraft(draft) {
     configId:
       typeof draft.config_id === 'string' && draft.config_id.trim()
         ? draft.config_id.trim()
-        : null,
+        : typeof meta?.config_id === 'string' && meta.config_id.trim()
+          ? meta.config_id.trim()
+          : null,
     modelName:
       typeof draft.model_name === 'string' && draft.model_name.trim()
         ? draft.model_name.trim()
-        : null,
+        : typeof meta?.model === 'string' && meta.model.trim()
+          ? meta.model.trim()
+          : null,
     promptVersion:
       typeof draft.prompt_version === 'string' && draft.prompt_version.trim()
         ? draft.prompt_version.trim()
-        : null,
+        : typeof meta?.prompt_version === 'string' && meta.prompt_version.trim()
+          ? meta.prompt_version.trim()
+          : null,
     createdAt:
       typeof draft.created_at === 'string' && draft.created_at.trim()
         ? draft.created_at
-        : null,
+        : typeof meta?.generated_at === 'string' && meta.generated_at.trim()
+          ? meta.generated_at
+          : null,
     summary,
     dominantDimensions,
     dimensionNotes,
@@ -509,6 +519,13 @@ export function buildFinalTextFromDraft(draft) {
       return `${item.rank}. ${item.major}${fieldSuffix}${reasonSuffix}`;
     });
     sections.push(`Rekomendasi Jurusan:\n${recLines.join('\n')}`);
+  }
+
+  if (sections.length === 0 && parsed.dimensionNotes.length > 0) {
+    const noteLines = parsed.dimensionNotes.map((item) =>
+      item.dimension_code ? `${item.dimension_code}: ${item.note}` : item.note
+    );
+    sections.push(noteLines.join('\n'));
   }
 
   return sections.join('\n\n').slice(0, 4000);

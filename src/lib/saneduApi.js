@@ -53,6 +53,16 @@ export const SANEDU_ERROR_MESSAGES = {
     'Layanan AI mengalami batas waktu. Silakan coba generate ulang.',
   LLM_TIMEOUT:
     'Layanan AI mengalami batas waktu. Silakan coba generate ulang.',
+  LLM_UPSTREAM_ERROR:
+    'Penyedia layanan AI mengalami gangguan sementara. Silakan coba generate ulang.',
+  LLM_OUTPUT_INVALID:
+    'Keluaran layanan AI tidak sesuai format. Silakan coba generate ulang.',
+  LLM_QUOTA_EXCEEDED:
+    'Kuota layanan AI telah habis. Skor asesmen tetap dapat ditinjau secara manual.',
+  LLM_NOT_CONFIGURED:
+    'Layanan AI belum dikonfigurasi di server. Skor asesmen tetap dapat ditinjau secara manual.',
+  INTERRUPTED:
+    'Proses pembuatan draf AI terhenti sebelum selesai. Silakan coba generate ulang.',
   AI_UNREACHABLE:
     'Layanan AI sedang tidak dapat dijangkau. Silakan coba beberapa saat lagi.',
   INTERNAL_ERROR:
