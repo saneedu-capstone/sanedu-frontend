@@ -69,10 +69,10 @@ export default function AssessmentHistoryView({
         <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
           {allCompleted ? (
             <Link
-              href={submitted ? '/hasil' : '/siswa/tes/minat'}
-              className="group inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0055CC] px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#003F99] sm:w-auto"
+              href={submitted || released ? '/hasil' : '/siswa/tes/minat'}
+              className="group inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#0055CC] px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#003F99] sm:w-auto"
             >
-              <span>{released ? 'Lihat Hasil Analisis' : submitted ? 'Cek Status Hasil' : 'Kirim Asesmen'}</span>
+              <span>{released ? 'Buka Laporan Hasil' : submitted ? 'Cek Status Hasil' : 'Kirim Asesmen'}</span>
               <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
           ) : (

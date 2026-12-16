@@ -1,7 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { MousePointerClick } from 'lucide-react';
+import {
+  BookOpen,
+  Compass,
+  MousePointerClick,
+  Sparkles,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const CENTER_X = 240;
@@ -39,8 +44,12 @@ function buildPolygonPoints(dimensions, radiiScale) {
 }
 
 export default function RiasecExplorer({ riasecDimensions, talentProfile }) {
-  const topDimension = [...riasecDimensions].sort((a, b) => b.score - a.score)[0];
-  const [selectedCode, setSelectedCode] = useState(topDimension?.code || 'I');
+  const defaultDimension =
+    riasecDimensions.find((dim) => dim.isTop) ||
+    [...riasecDimensions].sort((a, b) => b.score - a.score)[0];
+  const [selectedCode, setSelectedCode] = useState(
+    defaultDimension?.code || 'I'
+  );
 
   const selectedDimension =
     riasecDimensions.find((dim) => dim.code === selectedCode) ||
@@ -75,192 +84,236 @@ export default function RiasecExplorer({ riasecDimensions, talentProfile }) {
   };
 
   return (
-    <section
-      aria-labelledby="riasec-explorer-title"
-      className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8"
-    >
+    <section aria-labelledby="riasec-explorer-title">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Kolom Kiri: Peta Minat RIASEC Interaktif */}
-        <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xs lg:col-span-7">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2
-                id="riasec-explorer-title"
-                className="text-lg font-bold tracking-tight text-[#0A1931] sm:text-xl"
-              >
-                Peta Minat RIASEC (Holland Code)
-              </h2>
-              <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B]">
-                <MousePointerClick
-                  className="size-3.5 text-[#0055CC]"
-                  aria-hidden="true"
-                />
-                <span>Klik dimensi untuk melihat detail</span>
-              </p>
+        {/* Kolom Kiri: Grafik Radar RIASEC Interaktif */}
+        <div className="flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xs lg:col-span-7">
+          <div>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2
+                  id="riasec-explorer-title"
+                  className="text-lg font-bold tracking-tight text-[#0A1931] sm:text-xl"
+                >
+                  Peta Minat RIASEC (Holland Code)
+                </h2>
+                <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B]">
+                  <MousePointerClick
+                    className="size-3.5 text-[#0055CC]"
+                    aria-hidden="true"
+                  />
+                  <span>Klik dimensi untuk melihat karakter dan gaya belajar</span>
+                </p>
+              </div>
+
+              <span className="inline-flex items-center rounded-full border border-[#0055CC]/15 bg-[#EBF3FF] px-3 py-1 text-xs font-semibold text-[#0055CC]">
+                Aktif: {selectedDimension.name} ({selectedDimension.score}%)
+              </span>
             </div>
 
-            <span className="inline-flex items-center rounded-full border border-[#0055CC]/15 bg-[#EBF3FF] px-3 py-1 text-xs font-semibold text-[#0055CC]">
-              Aktif: {selectedDimension.name} ({selectedDimension.score}%)
-            </span>
-          </div>
+            {/* Grafik Radar SVG Interaktif (Heksagon) */}
+            <div className="mt-5">
+              <svg
+                viewBox="0 0 480 324"
+                className="mx-auto h-auto w-full max-w-[520px] select-none"
+                role="group"
+                aria-label="Grafik radar interaktif enam dimensi minat RIASEC"
+              >
+                {/* Jaring Heksagon Konsentris */}
+                {RING_LEVELS.map((level) => (
+                  <polygon
+                    key={level}
+                    points={buildPolygonPoints(riasecDimensions, level)}
+                    fill={level === 1 ? '#FAFAFC' : 'none'}
+                    fillOpacity={level === 1 ? '0.65' : undefined}
+                    stroke="#E2E8F0"
+                    strokeWidth="1"
+                  />
+                ))}
 
-          {/* Grafik Radar SVG Interaktif (Heksagon) */}
-          <div className="mt-4">
-            <svg
-              viewBox="0 0 480 324"
-              className="mx-auto h-auto w-full max-w-[520px] select-none"
-              role="group"
-              aria-label="Grafik radar interaktif enam dimensi minat RIASEC"
-            >
-              {/* Jaring Heksagon Konsentris */}
-              {RING_LEVELS.map((level) => (
+                {/* Garis Sumbu dari Pusat */}
+                {vertices.map((axis) => (
+                  <line
+                    key={`${axis.code}-axis`}
+                    x1={CENTER_X}
+                    y1={CENTER_Y}
+                    x2={axis.outer.x}
+                    y2={axis.outer.y}
+                    stroke={axis.isTop ? '#BFDBFE' : '#E2E8F0'}
+                    strokeWidth={axis.isTop ? '1.35' : '1'}
+                  />
+                ))}
+
+                {/* Penanda Skala Ringkas pada Sumbu Atas */}
+                <text
+                  x={CENTER_X + 4}
+                  y={CENTER_Y - MAX_RADIUS * 0.5 + 3}
+                  fill="#94A3B8"
+                  fontSize="9"
+                  fontWeight="500"
+                >
+                  50%
+                </text>
+                <text
+                  x={CENTER_X + 4}
+                  y={CENTER_Y - MAX_RADIUS + 10}
+                  fill="#94A3B8"
+                  fontSize="9"
+                  fontWeight="500"
+                >
+                  100%
+                </text>
+
+                {/* Poligon Area Data */}
                 <polygon
-                  key={level}
-                  points={buildPolygonPoints(riasecDimensions, level)}
-                  fill={level === 1 ? '#FAFAFC' : 'none'}
-                  fillOpacity={level === 1 ? '0.65' : undefined}
-                  stroke="#E2E8F0"
-                  strokeWidth="1"
+                  points={dataPolygonPoints}
+                  fill="#0055CC"
+                  fillOpacity="0.15"
+                  stroke="#0055CC"
+                  strokeWidth="2.2"
+                  strokeLinejoin="round"
                 />
-              ))}
 
-              {/* Garis Sumbu dari Pusat */}
-              {vertices.map((axis) => (
-                <line
-                  key={`${axis.code}-axis`}
-                  x1={CENTER_X}
-                  y1={CENTER_Y}
-                  x2={axis.outer.x}
-                  y2={axis.outer.y}
-                  stroke="#E2E8F0"
-                  strokeWidth="1"
-                />
-              ))}
+                {/* 6 Titik & Label Dimensi Interaktif */}
+                {vertices.map((axis) => {
+                  const isSelected = axis.code === selectedCode;
+                  const isTop = Boolean(axis.isTop);
+                  return (
+                    <g
+                      key={axis.code}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={isSelected}
+                      aria-label={`Pilih dimensi ${axis.name}${isTop ? ' (Dominan)' : ''} dengan skor ${axis.score} persen`}
+                      onClick={() => setSelectedCode(axis.code)}
+                      onKeyDown={(event) =>
+                        handleVertexKeyDown(event, axis.code)
+                      }
+                      className="group cursor-pointer outline-none"
+                    >
+                      {/* Area sentuh lebar di sekitar titik data */}
+                      <circle
+                        cx={axis.point.x}
+                        cy={axis.point.y}
+                        r="18"
+                        fill="transparent"
+                      />
 
-              {/* Penanda Skala Ringkas pada Sumbu Atas */}
-              <text
-                x={CENTER_X + 4}
-                y={CENTER_Y - MAX_RADIUS * 0.5 + 3}
-                fill="#94A3B8"
-                fontSize="9"
-                fontWeight="500"
-              >
-                50%
-              </text>
-              <text
-                x={CENTER_X + 4}
-                y={CENTER_Y - MAX_RADIUS + 10}
-                fill="#94A3B8"
-                fontSize="9"
-                fontWeight="500"
-              >
-                100%
-              </text>
-
-              {/* Poligon Area Data */}
-              <polygon
-                points={dataPolygonPoints}
-                fill="#0055CC"
-                fillOpacity="0.15"
-                stroke="#0055CC"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-
-              {/* 6 Titik & Label Dimensi Interaktif */}
-              {vertices.map((axis) => {
-                const isSelected = axis.code === selectedCode;
-                return (
-                  <g
-                    key={axis.code}
-                    role="button"
-                    tabIndex={0}
-                    aria-pressed={isSelected}
-                    aria-label={`Pilih dimensi ${axis.name} dengan skor ${axis.score} persen`}
-                    onClick={() => setSelectedCode(axis.code)}
-                    onKeyDown={(event) => handleVertexKeyDown(event, axis.code)}
-                    className="group cursor-pointer outline-none"
-                  >
-                    {/* Area sentuh lebar di sekitar titik data */}
-                    <circle
-                      cx={axis.point.x}
-                      cy={axis.point.y}
-                      r="18"
-                      fill="transparent"
-                    />
-
-                    {/* Highlight Ring untuk Dimensi Terpilih */}
-                    {isSelected && (
-                      <>
+                      {/* Sorotan halus untuk dimensi is_top */}
+                      {isTop && !isSelected && (
                         <circle
                           cx={axis.point.x}
                           cy={axis.point.y}
-                          r="13"
-                          fill="#0055CC"
-                          fillOpacity="0.12"
+                          r="9.5"
+                          fill="#059669"
+                          fillOpacity="0.16"
+                          stroke="#059669"
+                          strokeWidth="1.25"
                         />
-                        <circle
-                          cx={axis.point.x}
-                          cy={axis.point.y}
-                          r="9"
-                          fill="none"
-                          stroke="#0055CC"
-                          strokeWidth="1.75"
-                        />
-                      </>
-                    )}
+                      )}
 
-                    {/* Titik Data */}
-                    <circle
-                      cx={axis.point.x}
-                      cy={axis.point.y}
-                      r={isSelected ? 5.75 : 4.25}
-                      fill={isSelected ? '#0055CC' : '#0070F3'}
-                      stroke="#FFFFFF"
-                      strokeWidth={isSelected ? 2.25 : 1.75}
-                    />
+                      {/* Highlight Ring untuk Dimensi Terpilih */}
+                      {isSelected && (
+                        <>
+                          <circle
+                            cx={axis.point.x}
+                            cy={axis.point.y}
+                            r="13.5"
+                            fill="#0055CC"
+                            fillOpacity="0.13"
+                          />
+                          <circle
+                            cx={axis.point.x}
+                            cy={axis.point.y}
+                            r="9.25"
+                            fill="none"
+                            stroke="#0055CC"
+                            strokeWidth="1.8"
+                          />
+                        </>
+                      )}
 
-                    {/* Area klik transparan untuk teks label */}
-                    <rect
-                      x={axis.labelX + axis.layout.rectOffsetX}
-                      y={axis.labelY - 14}
-                      width={axis.layout.rectWidth}
-                      height="34"
-                      rx="6"
-                      fill="transparent"
-                    />
+                      {/* Titik Data */}
+                      <circle
+                        cx={axis.point.x}
+                        cy={axis.point.y}
+                        r={isSelected ? 5.75 : isTop ? 5 : 4.25}
+                        fill={
+                          isSelected
+                            ? '#0055CC'
+                            : isTop
+                              ? '#059669'
+                              : '#64748B'
+                        }
+                        stroke="#FFFFFF"
+                        strokeWidth={isSelected || isTop ? 2.2 : 1.75}
+                      />
 
-                    {/* Nama Dimensi */}
-                    <text
-                      x={axis.labelX}
-                      y={axis.labelY}
-                      textAnchor={axis.layout.anchor}
-                      fill={isSelected ? '#0055CC' : '#0A1931'}
-                      fontSize="12"
-                      fontWeight={isSelected ? '700' : '600'}
-                    >
-                      {axis.name}
-                    </text>
+                      {/* Area klik transparan untuk teks label */}
+                      <rect
+                        x={axis.labelX + axis.layout.rectOffsetX}
+                        y={axis.labelY - 14}
+                        width={axis.layout.rectWidth}
+                        height="34"
+                        rx="6"
+                        fill="transparent"
+                      />
 
-                    {/* Skor Persentase */}
-                    <text
-                      x={axis.labelX}
-                      y={axis.labelY + 14}
-                      textAnchor={axis.layout.anchor}
-                      fill={isSelected ? '#0055CC' : '#64748B'}
-                      fontSize="11.5"
-                      fontWeight={isSelected ? '700' : '500'}
-                    >
-                      {axis.score}%
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
+                      {/* Nama Dimensi */}
+                      <text
+                        x={axis.labelX}
+                        y={axis.labelY}
+                        textAnchor={axis.layout.anchor}
+                        fill={
+                          isSelected
+                            ? '#0055CC'
+                            : isTop
+                              ? '#0A1931'
+                              : '#475569'
+                        }
+                        fontSize="12"
+                        fontWeight={isSelected || isTop ? '700' : '600'}
+                      >
+                        {axis.name}
+                      </text>
+
+                      {/* Skor Persentase */}
+                      <text
+                        x={axis.labelX}
+                        y={axis.labelY + 14}
+                        textAnchor={axis.layout.anchor}
+                        fill={
+                          isSelected
+                            ? '#0055CC'
+                            : isTop
+                              ? '#059669'
+                              : '#64748B'
+                        }
+                        fontSize="11.5"
+                        fontWeight={isSelected || isTop ? '700' : '500'}
+                      >
+                        {axis.score}%{isTop ? ' • Utama' : ''}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
           </div>
 
-          {/* 6 Filter Pill Ringkas untuk Navigasi Mudah (Mobile & Desktop) */}
+          {/* 6 Tombol Dimensi Interaktif di Bawah Radar */}
           <div className="mt-4 border-t border-slate-100 pt-4">
+            <div className="mb-2.5 flex items-center justify-between text-[11px] text-[#64748B]">
+              <span className="font-medium">Pilih Dimensi Minat</span>
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <span
+                  aria-hidden="true"
+                  className="inline-block size-2 rounded-full bg-[#059669]"
+                />
+                <span>Dimensi Dominan</span>
+              </span>
+            </div>
+
             <div
               role="group"
               aria-label="Pilih dimensi RIASEC"
@@ -268,27 +321,43 @@ export default function RiasecExplorer({ riasecDimensions, talentProfile }) {
             >
               {riasecDimensions.map((dim) => {
                 const isSelected = dim.code === selectedCode;
+                const isTop = Boolean(dim.isTop);
                 return (
                   <button
                     key={dim.code}
                     type="button"
                     aria-pressed={isSelected}
-                    aria-label={`${dim.name} (${dim.score}%)`}
+                    aria-label={`${dim.name}${isTop ? ' (Dimensi Dominan)' : ''} (${dim.score}%)`}
                     onClick={() => setSelectedCode(dim.code)}
                     className={cn(
-                      'flex cursor-pointer flex-col items-center justify-center rounded-xl border px-2.5 py-2 text-center transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC]',
+                      'relative flex cursor-pointer flex-col items-center justify-center rounded-xl border px-2.5 py-2.5 text-center transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC]',
                       isSelected
                         ? 'border-[#0055CC] bg-[#0055CC] text-white shadow-xs'
-                        : 'border-slate-200/80 bg-[#FAFAFC] text-[#0A1931] hover:border-[#0055CC]/40 hover:bg-[#EBF3FF]/60'
+                        : isTop
+                          ? 'border-emerald-200 bg-[#ECFDF5]/60 text-[#0A1931] hover:border-[#0055CC]/40 hover:bg-[#EBF3FF]/60'
+                          : 'border-slate-200/80 bg-[#FAFAFC] text-[#0A1931] hover:border-[#0055CC]/40 hover:bg-[#EBF3FF]/60'
                     )}
                   >
+                    {isTop && (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'absolute top-1.5 right-1.5 size-1.5 rounded-full',
+                          isSelected ? 'bg-emerald-300' : 'bg-[#059669]'
+                        )}
+                      />
+                    )}
                     <span className="font-mono text-sm leading-none font-bold">
                       {dim.code}
                     </span>
                     <span
                       className={cn(
                         'mt-1 text-[11px] leading-none font-semibold tabular-nums',
-                        isSelected ? 'text-blue-100' : 'text-[#64748B]'
+                        isSelected
+                          ? 'text-blue-100'
+                          : isTop
+                            ? 'text-[#059669]'
+                            : 'text-[#64748B]'
                       )}
                     >
                       {dim.score}%
@@ -300,22 +369,25 @@ export default function RiasecExplorer({ riasecDimensions, talentProfile }) {
           </div>
         </div>
 
-        {/* Kolom Kanan: Panel Detail Dinamis & Profil Bakat */}
+        {/* Kolom Kanan: Detail Dimensi Terpilih & Profil Bakat */}
         <div className="flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xs lg:col-span-5">
-          {/* Bagian Atas: Detail Dimensi RIASEC yang Dipilih */}
+          {/* Bagian Atas: Detail Karakter & Gaya Belajar Dimensi Terpilih */}
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
                 className={cn(
-                  'inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold',
-                  selectedDimension.statusLabel === 'Dimensi Dominan'
-                    ? 'bg-[#EBF3FF] text-[#0055CC]'
+                  'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold',
+                  selectedDimension.isTop
+                    ? 'border border-emerald-200/80 bg-[#ECFDF5] text-[#059669]'
                     : 'bg-slate-100 text-[#64748B]'
                 )}
               >
-                {selectedDimension.statusLabel}
+                {selectedDimension.isTop && (
+                  <Sparkles className="size-3 shrink-0" aria-hidden="true" />
+                )}
+                <span>{selectedDimension.statusLabel}</span>
               </span>
-              <span className="font-mono text-xs font-medium text-[#64748B]">
+              <span className="font-mono text-xs font-semibold text-[#64748B]">
                 Kode {selectedDimension.code}
               </span>
             </div>
@@ -326,7 +398,9 @@ export default function RiasecExplorer({ riasecDimensions, talentProfile }) {
                   {selectedDimension.name}
                 </h3>
                 <p className="mt-0.5 text-xs font-medium text-[#64748B]">
-                  {selectedDimension.subtitle}
+                  {selectedDimension.tagline
+                    ? `${selectedDimension.tagline} • ${selectedDimension.subtitle}`
+                    : selectedDimension.subtitle}
                 </p>
               </div>
               <span className="text-3xl font-extrabold tracking-tight text-[#0055CC] tabular-nums">
@@ -349,42 +423,85 @@ export default function RiasecExplorer({ riasecDimensions, talentProfile }) {
               />
             </div>
 
+            {/* Kamus Karakter & Gaya Belajar Dimensi Aktif */}
+            {(selectedDimension.character ||
+              selectedDimension.learningStyle) && (
+              <div className="mt-4 space-y-2.5">
+                {selectedDimension.character && (
+                  <div className="rounded-2xl border border-slate-200/75 bg-[#FAFAFC] p-3.5">
+                    <p className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-[#0055CC] uppercase">
+                      <Compass className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span>Karakter Minat</span>
+                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#0A1931]">
+                      {selectedDimension.character}
+                    </p>
+                  </div>
+                )}
+
+                {selectedDimension.learningStyle && (
+                  <div className="rounded-2xl border border-blue-100 bg-[#EBF3FF]/50 p-3.5">
+                    <p className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-[#0055CC] uppercase">
+                      <BookOpen className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span>Gaya Belajar</span>
+                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#0A1931]">
+                      {selectedDimension.learningStyle}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Bagian Bawah: Profil Bakat & Gaya Belajar (4 Slim Bars) */}
-          <div className="mt-6 border-t border-slate-200/80 pt-5">
-            <h3 className="text-sm font-bold text-[#0A1931]">
-              Profil Bakat &amp; Gaya Belajar
-            </h3>
+          {/* Bagian Bawah: Profil Bakat (domain === "talent") */}
+          {talentProfile.length > 0 && (
+            <div className="mt-6 border-t border-slate-200/80 pt-5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[#0A1931]">
+                  Profil Bakat
+                </h3>
+                <span className="text-[11px] font-medium text-[#64748B]">
+                  {talentProfile.length} Aspek Penilaian
+                </span>
+              </div>
 
-            <ul className="mt-3.5 space-y-3">
-              {talentProfile.map((trait) => (
-                <li key={trait.id}>
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-medium text-[#0A1931]">
-                      {trait.label}
-                    </span>
-                    <span className="font-bold text-[#0055CC] tabular-nums">
-                      {trait.score}%
-                    </span>
-                  </div>
-                  <div
-                    role="progressbar"
-                    aria-label={trait.label}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={trait.score}
-                    className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100"
-                  >
+              <ul className="mt-3.5 space-y-3">
+                {talentProfile.map((trait) => (
+                  <li key={trait.id}>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate font-semibold text-[#0A1931]">
+                          {trait.label}
+                        </span>
+                        {trait.isTop && (
+                          <span className="shrink-0 rounded-full border border-[#0055CC]/15 bg-[#EBF3FF] px-2 py-0.5 text-[10px] font-bold text-[#0055CC]">
+                            Utama
+                          </span>
+                        )}
+                      </div>
+                      <span className="shrink-0 font-bold text-[#0055CC] tabular-nums">
+                        {trait.score}%
+                      </span>
+                    </div>
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#0055CC] to-[#0070F3]"
-                      style={{ width: `${trait.score}%` }}
-                    />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
+                      role="progressbar"
+                      aria-label={`${trait.label}${trait.isTop ? ' (Utama)' : ''}`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={trait.score}
+                      className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#EBF3FF]"
+                    >
+                      <div
+                        className="h-full rounded-full bg-[#0055CC] transition-[width] duration-300"
+                        style={{ width: `${trait.score}%` }}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </div>
     </section>

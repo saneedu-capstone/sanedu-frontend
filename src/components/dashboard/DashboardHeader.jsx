@@ -19,16 +19,19 @@ export default function DashboardHeader({
   const statusBadge = released
     ? {
         icon: CheckCircle2,
-        label: 'Hasil Analisis Tersedia',
+        label: 'Hasil Resmi Dirilis',
+        className: 'border-emerald-200/80 bg-[#ECFDF5] text-[#059669]',
       }
     : isSubmitted
       ? {
           icon: Clock,
-          label: 'Menunggu Tinjauan Konsultan',
+          label: 'Dalam Tinjauan Konsultan',
+          className: 'border-amber-200/70 bg-amber-50 text-amber-700',
         }
       : {
           icon: Sparkles,
           label: 'Asesmen Minat & Bakat Sanedu',
+          className: 'border-[#0055CC]/15 bg-[#EBF3FF] text-[#0055CC]',
         };
 
   const BadgeIcon = statusBadge.icon;
@@ -42,7 +45,9 @@ export default function DashboardHeader({
         {/* Kiri: Sapaan Nama Lengkap + Badge participant_code */}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#0055CC]/15 bg-[#EBF3FF] px-3 py-1 text-xs font-semibold text-[#0055CC]">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${statusBadge.className}`}
+            >
               <BadgeIcon className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{statusBadge.label}</span>
             </span>
