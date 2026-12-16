@@ -1,117 +1,127 @@
 import Link from 'next/link';
-import { ChevronRight, Layers, Microscope, PenTool } from 'lucide-react';
-
-const STRENGTH_ICONS = {
-  layers: Layers,
-  penTool: PenTool,
-  microscope: Microscope,
-};
+import {
+  ArrowLeft,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Share2,
+  User,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 export default function ReportHeader({
   reportMeta,
   studentProfile,
   hollandSummary,
   dashboardHref = '/siswa/dashboard',
+  isCopied = false,
+  onShareClick,
 }) {
   return (
     <section
       aria-labelledby="report-main-title"
-      className="mx-auto max-w-6xl px-4 pt-8 pb-6 sm:px-6 lg:px-8"
+      className="relative mb-6 overflow-hidden rounded-3xl border border-blue-200/80 bg-white p-6 shadow-md shadow-blue-900/5 sm:p-8"
     >
-      <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm md:p-8">
-        {/* Baris Metadata Atas */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
-          <nav
-            aria-label="Breadcrumb laporan"
-            className="flex flex-wrap items-center gap-1.5"
-          >
-            <Link
-              href={dashboardHref}
-              className="transition-colors hover:text-[#0055CC]"
+      {/* Aksen garis atas biru #0055CC */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-1.5 bg-[#0055CC]"
+      />
+
+      <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+        {/* Kiri: Badge Rilis, Judul Besar & Identitas Peserta */}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-[#ECFDF5] px-3 py-1 text-xs font-semibold text-[#059669]">
+              <CheckCircle2 className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>Hasil Resmi Dirilis Konsultan</span>
+            </span>
+
+            {reportMeta?.releasedAt && reportMeta.releasedAt !== '-' && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B]">
+                <Calendar className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>Dirilis {reportMeta.releasedAt}</span>
+              </span>
+            )}
+          </div>
+
+          <div className="mt-3.5 flex flex-wrap items-center gap-3">
+            <h1
+              id="report-main-title"
+              className="text-2xl font-extrabold tracking-tight text-[#0A1931] sm:text-3xl"
             >
-              Beranda Tes
-            </Link>
-            <ChevronRight
-              className="size-3.5 text-slate-300"
-              aria-hidden="true"
-            />
-            <span>Riwayat Hasil</span>
-            <ChevronRight
-              className="size-3.5 text-slate-300"
-              aria-hidden="true"
-            />
-            <span className="font-semibold text-[#0A1931]">
-              Laporan Analisis
-            </span>
-          </nav>
-
-          <p className="flex flex-wrap items-center gap-2">
-            <span>Dirilis {reportMeta.releasedAt}</span>
-            <span className="text-slate-300" aria-hidden="true">
-              •
-            </span>
-            <span className="font-mono font-medium text-[#0A1931]">
-              Kode peserta: {reportMeta.id}
-            </span>
-          </p>
-        </div>
-
-        {/* Konten Utama Header */}
-        <div className="mt-5 grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
-          {/* Kiri: Identitas Siswa, Tipografi Besar & Ringkasan */}
-          <div className="lg:col-span-8">
-            <p className="text-xs font-semibold tracking-wider text-[#0055CC] uppercase">
-              HASIL ASESMEN • {studentProfile.name}
-            </p>
-
-            <div className="mt-2.5 flex flex-wrap items-center gap-3">
-              <h1
-                id="report-main-title"
-                className="text-3xl font-extrabold tracking-tight text-[#0A1931] sm:text-4xl"
-              >
-                {hollandSummary.title}
-              </h1>
-              {hollandSummary.code && (
+              {hollandSummary?.title || 'Laporan Pemetaan Bakat & Minat'}
+            </h1>
+            {hollandSummary?.code && (
               <span
                 aria-label={`Kode dominan ${hollandSummary.code}`}
-                className="inline-flex items-center rounded-xl bg-[#EBF3FF] px-3 py-1 font-mono text-xl font-bold text-[#0055CC] md:text-2xl"
+                className="inline-flex items-center rounded-xl border border-[#0055CC]/15 bg-[#EBF3FF] px-3 py-1 font-mono text-base font-bold text-[#0055CC] sm:text-lg"
               >
                 {hollandSummary.code}
               </span>
+            )}
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2.5 text-sm">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#0A1931]">
+              <User
+                className="size-4 shrink-0 text-[#0055CC]"
+                aria-hidden="true"
+              />
+              <span>{studentProfile?.name}</span>
+            </span>
+
+            {reportMeta?.id && reportMeta.id !== '-' && (
+              <>
+                <span className="text-slate-300" aria-hidden="true">
+                  •
+                </span>
+                <span
+                  aria-label={`Kode peserta ${reportMeta.id}`}
+                  className="inline-flex items-center rounded-lg border border-slate-200/90 bg-[#FAFAFC] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#0A1931]"
+                >
+                  {reportMeta.id}
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Kanan: Tombol Bagikan & Kembali ke Beranda (tanpa tombol Ulangi Tes) */}
+        <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+          {onShareClick && (
+            <button
+              type="button"
+              onClick={onShareClick}
+              aria-live="polite"
+              className={cn(
+                'inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full border px-4 text-sm font-semibold whitespace-nowrap transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC]',
+                isCopied
+                  ? 'border-emerald-200 bg-[#ECFDF5] text-[#059669]'
+                  : 'border-slate-200 bg-white text-[#0A1931] hover:border-[#0055CC]/40 hover:bg-[#EBF3FF]/60 hover:text-[#0055CC]'
               )}
-            </div>
+            >
+              {isCopied ? (
+                <>
+                  <Check className="size-4 shrink-0" aria-hidden="true" />
+                  <span>Tautan Disalin</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="size-4 shrink-0" aria-hidden="true" />
+                  <span>Bagikan</span>
+                </>
+              )}
+            </button>
+          )}
 
-            <p className="mt-2.5 max-w-2xl text-base leading-relaxed text-[#64748B] md:text-lg">
-              {hollandSummary.summary}
-            </p>
-          </div>
-
-          {/* Kanan: 3 Atribut Kekuatan Utama */}
-          <div className="lg:col-span-4">
-            <ul aria-label="Kekuatan utama siswa" className="space-y-2.5">
-              {hollandSummary.keyStrengths.map((strength) => {
-                const Icon = STRENGTH_ICONS[strength.iconKey] || Layers;
-                return (
-                  <li
-                    key={strength.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-[#FAFAFC] px-4 py-3"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#EBF3FF] text-[#0055CC]">
-                        <Icon className="size-4" aria-hidden="true" />
-                      </span>
-                      <span className="truncate text-sm font-semibold text-[#0A1931]">
-                        {strength.label}
-                      </span>
-                    </div>
-                    <span className="shrink-0 text-[11px] font-medium text-[#64748B]">
-                      {strength.tag}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+          <Link
+            href={dashboardHref}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#0055CC] px-5 text-sm font-semibold whitespace-nowrap text-white shadow-xs transition-colors hover:bg-[#003F99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC]"
+          >
+            <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
+            <span>Kembali ke Beranda</span>
+          </Link>
         </div>
       </div>
     </section>

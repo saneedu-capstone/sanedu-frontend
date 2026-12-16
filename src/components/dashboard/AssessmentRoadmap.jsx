@@ -4,7 +4,6 @@ import { useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
-  Award,
   Check,
   CheckCircle2,
   Clock,
@@ -96,62 +95,13 @@ function TwoStageProgressStepper({ steps }) {
 }
 
 function ResultStatusBanner({ status, released }) {
-  // Sesuai kontrak API v0.2: sembunyikan banner hasil akhir saat status in_progress
-  if (!released && status === 'in_progress') {
+  // Saat hasil sudah dirilis, banner fokus utama sudah ditampilkan di bagian paling atas dashboard.
+  // Saat in_progress, sembunyikan banner hasil akhir sesuai kontrak API v0.2.
+  if (released || status === 'in_progress') {
     return null;
   }
 
-  // Status dirilis (released === true): Banner biru utama
-  if (released) {
-    return (
-      <section
-        aria-labelledby="result-status-banner-title"
-        className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0055CC] via-[#0044AA] to-[#0A1931] p-6 text-white shadow-xl shadow-blue-950/15 sm:p-7"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-20 -right-20 size-56 rounded-full bg-[#0070F3]/35 blur-3xl"
-        />
-        <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-4">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/15 text-white backdrop-blur-sm">
-              <Award className="size-5" aria-hidden="true" />
-            </div>
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-400/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-100">
-                <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                Hasil Analisis Dirilis
-              </span>
-              <h2
-                id="result-status-banner-title"
-                className="mt-2 text-lg leading-snug font-bold tracking-tight text-white sm:text-xl"
-              >
-                Semua Tahap Selesai — Lihat Hasil Analisis &amp; Rekomendasi
-                Jurusan
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-blue-100/90 sm:text-sm">
-                Laporan pemetaan bakat, minat, serta rekomendasi jurusan dari
-                konsultan sudah tersedia untukmu.
-              </p>
-            </div>
-          </div>
-
-          <Link
-            href="/siswa/hasil"
-            className="group inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold whitespace-nowrap text-[#0A1931] shadow-sm transition-all duration-150 hover:bg-[#EBF3FF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-          >
-            <span>Lihat Hasil Analisis</span>
-            <ArrowRight
-              className="size-4 transition-transform duration-200 group-hover:translate-x-1"
-              aria-hidden="true"
-            />
-          </Link>
-        </div>
-      </section>
-    );
-  }
-
-  // Status scored (atau sudah dikirim) & released === false: Banner status lembut
+  // Status scored/reviewed & released === false: Banner status tinjauan konsultan
   if (status === 'scored' || status === 'reviewed') {
     return (
       <section
@@ -164,8 +114,8 @@ function ResultStatusBanner({ status, released }) {
               <Clock className="size-5" aria-hidden="true" />
             </div>
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#0055CC]/20 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#0055CC]">
-                Menunggu Tinjauan Konsultan
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/70 bg-amber-50 px-3 py-0.5 text-[11px] font-semibold text-amber-700">
+                Dalam Tinjauan Konsultan
               </span>
               <h2
                 id="result-status-banner-title"
@@ -181,8 +131,8 @@ function ResultStatusBanner({ status, released }) {
           </div>
 
           <Link
-            href="/siswa/hasil"
-            className="group inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0055CC] px-5 text-sm font-semibold whitespace-nowrap text-white shadow-xs transition-all duration-150 hover:bg-[#003F99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC]"
+            href="/hasil"
+            className="group inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#0055CC] px-5 text-sm font-semibold whitespace-nowrap text-white shadow-xs transition-all duration-150 hover:bg-[#003F99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC]"
           >
             <span>Cek Status Hasil</span>
             <ArrowRight

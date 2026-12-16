@@ -1,9 +1,9 @@
 import StudentResult from '@/components/results/StudentResult';
 
 export const metadata = {
-  title: 'Hasil Analisis Tes (Laporan Minat & Bakat) — Sanedu',
+  title: 'Laporan Pemetaan Bakat & Minat — Sanedu',
   description:
-    'Laporan interaktif hasil analisis minat RIASEC (Holland Code), profil bakat, serta rekomendasi jurusan kuliah berbasis AI di Sanedu.',
+    'Laporan interaktif hasil asesmen minat RIASEC (Holland Code), profil bakat, serta rekomendasi jurusan dan arahan konsultan di Sanedu.',
 };
 
 export default function StudentAnalysisResultPage() {

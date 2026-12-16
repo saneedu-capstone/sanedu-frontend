@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, LogOut, ShieldCheck, X } from 'lucide-react';
 import { clearAuthToken } from '@/lib/axios';
@@ -118,6 +119,60 @@ function ModalShell({
   );
 }
 
+function ReleasedResultHeroBanner() {
+  return (
+    <section
+      aria-labelledby="released-result-banner-title"
+      className="relative mb-6 overflow-hidden rounded-3xl bg-gradient-to-r from-[#0A1931] via-[#003F99] to-[#0055CC] p-7 text-white shadow-xl shadow-blue-900/15 sm:p-8"
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 -right-16 size-64 rounded-full bg-sky-400/20 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-24 left-1/3 size-56 rounded-full bg-emerald-400/15 blur-3xl"
+      />
+
+      <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0 flex-1">
+          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/40 bg-emerald-400/20 px-3.5 py-1 text-xs font-semibold text-emerald-100 shadow-[0_0_20px_rgba(16,185,129,0.28)] backdrop-blur-sm">
+            <span className="relative flex size-2" aria-hidden="true">
+              <span className="sanedu-soft-ping absolute inset-0 rounded-full bg-emerald-300" />
+              <span className="relative inline-flex size-2 rounded-full bg-emerald-300" />
+            </span>
+            <span>Hasil Asesmen Sudah Terbit</span>
+          </span>
+
+          <h2
+            id="released-result-banner-title"
+            className="mt-3.5 text-xl leading-snug font-extrabold tracking-tight text-white sm:text-2xl"
+          >
+            Laporan Bakat &amp; Rekomendasi Jurusanmu Siap Dilihat
+          </h2>
+
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-blue-100/90">
+            Konsultan Sanedu telah menyelesaikan tinjauan asesmenmu. Pelajari
+            pemetaan minat RIASEC, profil bakat, serta arahan jurusan secara
+            lengkap.
+          </p>
+        </div>
+
+        <Link
+          href="/hasil"
+          className="group inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-bold whitespace-nowrap text-[#0055CC] shadow-md transition-all duration-150 hover:bg-[#EBF3FF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          <span>Buka Laporan Hasil</span>
+          <ArrowRight
+            className="size-4 shrink-0 transition-transform duration-200 group-hover:translate-x-1"
+            aria-hidden="true"
+          />
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 function StudentDashboard({
   profile,
   assessmentSteps,
@@ -199,6 +254,14 @@ function StudentDashboard({
     }
   };
 
+  const handleTabChange = (nextTab) => {
+    if (nextTab === 'riwayat' && (released || submitted)) {
+      router.push('/hasil');
+      return;
+    }
+    setActiveTab(nextTab);
+  };
+
   const handleConfirmLogout = () => {
     setShowLogoutDialog(false);
     clearAuthToken();
@@ -232,7 +295,7 @@ function StudentDashboard({
       <DashboardNavbar
         studentProfile={profile}
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={handleTabChange}
         onManageProfileClick={() => setShowProfileModal(true)}
         onLogoutClick={() => setShowLogoutDialog(true)}
         dashboardHref={dashboardHref}
@@ -242,6 +305,8 @@ function StudentDashboard({
         <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
           {activeTab === 'beranda' ? (
             <>
+              {released && <ReleasedResultHeroBanner />}
+
               <DashboardHeader
                 studentProfile={profile}
                 assessmentProgress={assessmentProgress}
