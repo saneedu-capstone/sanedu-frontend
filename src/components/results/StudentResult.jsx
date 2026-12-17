@@ -99,7 +99,6 @@ function buildReport(result, account) {
   const scores = Array.isArray(result?.scores) ? result.scores : [];
   const interests = scores.filter((score) => score.domain === 'interest');
   const topInterests = interests.filter((score) => score.is_top);
-  const talent = scores.filter((score) => score.domain === 'talent');
 
   const participantName =
     result?.participant?.full_name ||
@@ -147,14 +146,7 @@ function buildReport(result, account) {
         },
       ];
     }),
-    talentProfile: talent.map((score) => ({
-      id: score.category,
-      label: score.name,
-      score: asPercentage(score),
-      rawScore: score.score,
-      maxScore: score.max_score,
-      isTop: Boolean(score.is_top),
-    })),
+    scores,
     recommendationText: result?.recommendation?.text || '',
   };
 }

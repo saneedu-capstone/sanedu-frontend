@@ -6,6 +6,7 @@ import DashboardFooter from '@/components/dashboard/DashboardFooter';
 import ReportHeader from './ReportHeader';
 import ResultNavbar from './ResultNavbar';
 import RiasecExplorer from './RiasecExplorer';
+import TalentProfileCard from './TalentProfileCard';
 
 const FOOTER_INFO_DIALOGS = {
   panduan: {
@@ -162,11 +163,13 @@ export default function AnalysisReportView({
             onShareClick={handleShareClick}
           />
 
-          {report.riasecDimensions.length > 0 && (
+          {report.riasecDimensions.length > 0 ? (
             <RiasecExplorer
               riasecDimensions={report.riasecDimensions}
-              talentProfile={report.talentProfile}
+              scores={report.scores}
             />
+          ) : (
+            <TalentProfileCard scores={report.scores} />
           )}
 
           {/* Kartu Rekomendasi Akhir Konsultan */}
