@@ -20,57 +20,6 @@ import ResultNavbar from './ResultNavbar';
 
 const RIASEC_ORDER = ['R', 'I', 'A', 'S', 'E', 'C'];
 
-const RIASEC_DICTIONARY = {
-  R: {
-    name: 'Realistic',
-    tagline: 'Praktis & Aplikatif',
-    character:
-      'Cenderung menyukai aktivitas nyata yang melibatkan perangkat, mekanisme kerja, eksperimen langsung, atau pemecahan persoalan konkret dengan langkah kerja yang jelas dan hasil yang terukur.',
-    learningStyle:
-      'Paling efektif belajar melalui praktik langsung, simulasi proyek nyata, demonstrasi visual, serta latihan penyelesaian kasus secara bertahap.',
-  },
-  I: {
-    name: 'Investigative',
-    tagline: 'Analitis & Eksploratif',
-    character:
-      'Memiliki rasa ingin tahu tinggi terhadap cara kerja suatu fenomena, pola data, dan hubungan sebab-akibat. Menyukai proses observasi mendalam, riset mandiri, serta pengambilan keputusan berbasis bukti logis.',
-    learningStyle:
-      'Cepat memahami materi lewat studi kasus, eksplorasi konsep secara mendalam, pemetaan alur logika, dan diskusi berbasis pertanyaan kritis.',
-  },
-  A: {
-    name: 'Artistic',
-    tagline: 'Kreatif & Ekspresif',
-    character:
-      'Menonjol dalam imajinasi, kepekaan estetika, dan kemampuan menerjemahkan gagasan abstrak menjadi karya visual, tulisan, desain, atau konsep orisinal dalam ruang berkarya yang fleksibel.',
-    learningStyle:
-      'Belajar optimal melalui pendekatan visual, sketsa gagasan, proyek kreatif terbuka, serta eksplorasi beragam sudut pandang secara leluasa.',
-  },
-  S: {
-    name: 'Social',
-    tagline: 'Empatik & Kolaboratif',
-    character:
-      'Memiliki kepedulian tinggi terhadap kebutuhan orang lain serta nyaman berkomunikasi, mendampingi, dan bekerja sama dalam tim. Termotivasi ketika dapat memberikan dampak positif bagi lingkungan sekitar.',
-    learningStyle:
-      'Lebih mudah menyerap materi melalui diskusi kelompok, bertukar gagasan dengan mentor atau rekan, presentasi interaktif, serta studi kasus sosial.',
-  },
-  E: {
-    name: 'Enterprising',
-    tagline: 'Inisiatif & Persuasif',
-    character:
-      'Berani mengambil inisiatif, percaya diri mengoordinasikan rencana, dan tertantang mencapai target bersama. Menyukai dinamika kepemimpinan, penyampaian gagasan, serta pengembangan peluang baru.',
-    learningStyle:
-      'Berkembang pesat melalui tantangan berbasis target, simulasi pengambilan keputusan, peran kepemimpinan dalam tim, dan proyek berorientasi hasil.',
-  },
-  C: {
-    name: 'Conventional',
-    tagline: 'Terstruktur & Teliti',
-    character:
-      'Unggul dalam ketelitian, kerapian alur kerja, dan pengolahan informasi secara sistematis. Nyaman mengikuti prosedur yang jelas, menjaga akurasi data, serta memastikan setiap detail tertata rapi.',
-    learningStyle:
-      'Paling nyaman belajar dengan jadwal teratur, ringkasan materi yang sistematis, daftar periksa progres, serta latihan bertahap yang konsisten.',
-  },
-};
-
 const releaseDateFormat = new Intl.DateTimeFormat('id-ID', {
   day: 'numeric',
   month: 'short',
@@ -128,21 +77,16 @@ function buildReport(result, account) {
     riasecDimensions: RIASEC_ORDER.flatMap((code, index) => {
       const score = interests.find((item) => item.category === code);
       if (!score) return [];
-      const dictionary = RIASEC_DICTIONARY[code] || {};
       return [
         {
-          code,
-          name: score.name || dictionary.name || code,
-          tagline: dictionary.tagline || '',
+          code: score.category,
+          category: score.category,
+          name: score.name || score.category,
           score: asPercentage(score),
           rawScore: score.score,
           maxScore: score.max_score,
-          isTop: Boolean(score.is_top),
+          isTop: score.is_top === true,
           angleDeg: -90 + index * 60,
-          statusLabel: score.is_top ? 'Dimensi Dominan' : 'Dimensi Minat',
-          subtitle: `Skor ${score.score} dari ${score.max_score}`,
-          character: dictionary.character || '',
-          learningStyle: dictionary.learningStyle || '',
         },
       ];
     }),

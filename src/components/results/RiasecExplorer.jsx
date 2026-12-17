@@ -1,12 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  BookOpen,
-  Compass,
-  MousePointerClick,
-  Sparkles,
-} from 'lucide-react';
+import { MousePointerClick, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import TalentProfileCard from './TalentProfileCard';
 
@@ -103,7 +98,7 @@ export default function RiasecExplorer({ riasecDimensions, scores = [] }) {
                     className="size-3.5 text-[#0055CC]"
                     aria-hidden="true"
                   />
-                  <span>Klik dimensi untuk melihat karakter dan gaya belajar</span>
+                  <span>Klik dimensi untuk melihat rincian skor</span>
                 </p>
               </div>
 
@@ -370,90 +365,49 @@ export default function RiasecExplorer({ riasecDimensions, scores = [] }) {
           </div>
         </div>
 
-        {/* Kolom Kanan: Detail Dimensi Terpilih & Profil Bakat */}
+        {/* Kolom Kanan: Detail Dimensi Minat Terpilih & Profil Bakat */}
         <div className="flex flex-col gap-6 lg:col-span-5">
-          {/* Kartu Atas: Detail Karakter & Gaya Belajar Dimensi Terpilih */}
-          <div className="flex flex-1 flex-col justify-between rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xs">
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span
-                  className={cn(
-                    'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold',
-                    selectedDimension.isTop
-                      ? 'border border-emerald-200/80 bg-[#ECFDF5] text-[#059669]'
-                      : 'bg-slate-100 text-[#64748B]'
-                  )}
-                >
-                  {selectedDimension.isTop && (
-                    <Sparkles className="size-3 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{selectedDimension.statusLabel}</span>
+          {/* Kartu Atas: Detail Dimensi Minat Terpilih (100% dari API) */}
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {selectedDimension.isTop && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-[#ECFDF5] px-3 py-1 text-xs font-semibold text-[#059669]">
+                  <Sparkles className="size-3 shrink-0" aria-hidden="true" />
+                  <span>Dimensi Dominan</span>
                 </span>
-                <span className="font-mono text-xs font-semibold text-[#64748B]">
-                  Kode {selectedDimension.code}
-                </span>
-              </div>
-
-              <div className="mt-4 flex items-baseline justify-between gap-3">
-                <div>
-                  <h3 className="text-2xl font-extrabold tracking-tight text-[#0A1931]">
-                    {selectedDimension.name}
-                  </h3>
-                  <p className="mt-0.5 text-xs font-medium text-[#64748B]">
-                    {selectedDimension.tagline
-                      ? `${selectedDimension.tagline} • ${selectedDimension.subtitle}`
-                      : selectedDimension.subtitle}
-                  </p>
-                </div>
-                <span className="text-3xl font-extrabold tracking-tight text-[#0055CC] tabular-nums">
-                  {selectedDimension.score}%
-                </span>
-              </div>
-
-              {/* Progress Bar Tipis #0055CC */}
-              <div
-                role="progressbar"
-                aria-label={`Skor ${selectedDimension.name}`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={selectedDimension.score}
-                className="mt-3 h-2 w-full overflow-hidden rounded-full bg-[#EBF3FF]"
-              >
-                <div
-                  className="h-full rounded-full bg-[#0055CC] transition-[width] duration-300"
-                  style={{ width: `${selectedDimension.score}%` }}
-                />
-              </div>
-
-              {/* Kamus Karakter & Gaya Belajar Dimensi Aktif */}
-              {(selectedDimension.character ||
-                selectedDimension.learningStyle) && (
-                <div className="mt-4 space-y-2.5">
-                  {selectedDimension.character && (
-                    <div className="rounded-2xl border border-slate-200/75 bg-[#FAFAFC] p-3.5">
-                      <p className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-[#0055CC] uppercase">
-                        <Compass className="size-3.5 shrink-0" aria-hidden="true" />
-                        <span>Karakter Minat</span>
-                      </p>
-                      <p className="mt-1.5 text-xs leading-relaxed text-[#0A1931]">
-                        {selectedDimension.character}
-                      </p>
-                    </div>
-                  )}
-
-                  {selectedDimension.learningStyle && (
-                    <div className="rounded-2xl border border-blue-100 bg-[#EBF3FF]/50 p-3.5">
-                      <p className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-[#0055CC] uppercase">
-                        <BookOpen className="size-3.5 shrink-0" aria-hidden="true" />
-                        <span>Gaya Belajar</span>
-                      </p>
-                      <p className="mt-1.5 text-xs leading-relaxed text-[#0A1931]">
-                        {selectedDimension.learningStyle}
-                      </p>
-                    </div>
-                  )}
-                </div>
               )}
+              <span className="ml-auto font-mono text-xs font-semibold text-[#64748B]">
+                Kode {selectedDimension.category || selectedDimension.code}
+              </span>
+            </div>
+
+            <div className="mt-4 flex items-baseline justify-between gap-3">
+              <h3 className="text-2xl font-bold tracking-tight text-[#0A1931]">
+                {selectedDimension.name}
+              </h3>
+              <span className="text-3xl font-extrabold tracking-tight text-[#0055CC] tabular-nums">
+                {selectedDimension.score}%
+              </span>
+            </div>
+
+            <p className="mt-1.5 text-sm text-[#64748B]">
+              Skor {selectedDimension.rawScore} dari{' '}
+              {selectedDimension.maxScore}
+            </p>
+
+            {/* Progress Bar Biru #0055CC */}
+            <div
+              role="progressbar"
+              aria-label={`Skor ${selectedDimension.name}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={selectedDimension.score}
+              className="mt-5 h-2.5 w-full overflow-hidden rounded-full bg-[#EBF3FF]"
+            >
+              <div
+                className="h-full rounded-full bg-[#0055CC] transition-[width] duration-300"
+                style={{ width: `${selectedDimension.score}%` }}
+              />
             </div>
           </div>
 
