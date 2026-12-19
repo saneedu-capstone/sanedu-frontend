@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ShieldCheck, X } from 'lucide-react';
 import DashboardFooter from '@/components/dashboard/DashboardFooter';
 import RecommendationSection from './RecommendationSection';
+import RecommendedMajorsCard from './RecommendedMajorsCard';
 import ReportHeader from './ReportHeader';
 import ResultNavbar from './ResultNavbar';
 import RiasecExplorer from './RiasecExplorer';
@@ -168,9 +169,13 @@ export default function AnalysisReportView({
             <RiasecExplorer
               riasecDimensions={report.riasecDimensions}
               scores={report.scores}
+              recommendationText={report.recommendationText}
             />
           ) : (
-            <TalentProfileCard scores={report.scores} />
+            <div className="flex flex-col gap-6">
+              <TalentProfileCard scores={report.scores} />
+              <RecommendedMajorsCard text={report.recommendationText} />
+            </div>
           )}
 
           <RecommendationSection text={report.recommendationText} />

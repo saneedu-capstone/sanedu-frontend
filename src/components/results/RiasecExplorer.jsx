@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { MousePointerClick, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import RecommendedMajorsCard from './RecommendedMajorsCard';
 import TalentProfileCard from './TalentProfileCard';
 
 const CENTER_X = 240;
@@ -39,7 +40,11 @@ function buildPolygonPoints(dimensions, radiiScale) {
     .join(' ');
 }
 
-export default function RiasecExplorer({ riasecDimensions, scores = [] }) {
+export default function RiasecExplorer({
+  riasecDimensions,
+  scores = [],
+  recommendationText = '',
+}) {
   const defaultDimension =
     riasecDimensions.find((dim) => dim.isTop) ||
     [...riasecDimensions].sort((a, b) => b.score - a.score)[0];
@@ -411,8 +416,11 @@ export default function RiasecExplorer({ riasecDimensions, scores = [] }) {
             </div>
           </div>
 
-          {/* Kartu Bawah: Profil Bakat (hanya bakat tertinggi) */}
+          {/* Kartu Tengah: Profil Bakat (hanya bakat tertinggi) */}
           <TalentProfileCard scores={scores} />
+
+          {/* Kartu Bawah: Ringkasan Kapsul Rekomendasi Jurusan */}
+          <RecommendedMajorsCard text={recommendationText} />
         </div>
       </div>
     </section>
