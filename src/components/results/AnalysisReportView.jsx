@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { BookOpenCheck, ShieldCheck, X } from 'lucide-react';
+import { ShieldCheck, X } from 'lucide-react';
 import DashboardFooter from '@/components/dashboard/DashboardFooter';
+import RecommendationSection from './RecommendationSection';
 import ReportHeader from './ReportHeader';
 import ResultNavbar from './ResultNavbar';
 import RiasecExplorer from './RiasecExplorer';
@@ -172,40 +173,7 @@ export default function AnalysisReportView({
             <TalentProfileCard scores={report.scores} />
           )}
 
-          {/* Kartu Rekomendasi Akhir Konsultan */}
-          <section
-            aria-labelledby="recommendation-title"
-            className="mt-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-8"
-          >
-            <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-[#EBF3FF] text-[#0055CC]">
-                <BookOpenCheck className="size-5" aria-hidden="true" />
-              </span>
-              <div>
-                <h2
-                  id="recommendation-title"
-                  className="text-lg font-bold tracking-tight text-[#0A1931] sm:text-xl"
-                >
-                  Rekomendasi Jurusan &amp; Arahan Konsultan
-                </h2>
-                <p className="text-xs text-[#64748B]">
-                  Ringkasan arahan resmi berdasarkan hasil pemetaan minat dan
-                  bakatmu
-                </p>
-              </div>
-            </div>
-
-            {report.recommendationText ? (
-              <div className="mt-5 text-sm leading-relaxed whitespace-pre-line text-[#0A1931] sm:text-[15px]">
-                {report.recommendationText}
-              </div>
-            ) : (
-              <p className="mt-5 text-sm leading-relaxed text-[#64748B]">
-                Belum ada narasi rekomendasi tambahan dari konsultan pada
-                laporan ini.
-              </p>
-            )}
-          </section>
+          <RecommendationSection text={report.recommendationText} />
         </div>
       </main>
 
