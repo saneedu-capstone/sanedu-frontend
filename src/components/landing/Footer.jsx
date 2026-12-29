@@ -181,10 +181,10 @@ export default function Footer() {
                 Siap memetakan jurusan kuliah impianmu bersama AI?
               </p>
               <Link
-                href="/register"
+                href="/login"
                 className="group mt-3.5 inline-flex items-center gap-1.5 text-sm font-semibold text-[#0055CC] transition-colors hover:text-[#003F99]"
               >
-                <span>Mulai Tes Gratis</span>
+                <span>Masuk ke Akun</span>
                 <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
               </Link>
             </div>

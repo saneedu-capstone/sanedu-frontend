@@ -190,13 +190,13 @@ export default function HeroSection() {
           {/* Single Centered Primary CTA */}
           <div className="mt-6 sm:mt-7 2xl:mt-8">
             <Link
-              href="/register"
+              href="/login"
               className={cn(
                 buttonVariants({ size: 'lg' }),
                 'group h-11 rounded-xl bg-[#0055CC] px-7 text-[15px] font-semibold text-white shadow-[0_12px_28px_-6px_rgba(0,85,204,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#003F99] hover:shadow-[0_16px_32px_-6px_rgba(0,63,153,0.5)] sm:h-12'
               )}
             >
-              <span>Mulai Tes Sekarang</span>
+              <span>Mulai Asesmen</span>
               <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
           </div>

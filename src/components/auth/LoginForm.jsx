@@ -1,11 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
   CheckCircle2,
+  Info,
   Loader2,
   Lock,
   Mail,
@@ -186,16 +186,14 @@ export default function LoginForm() {
         </button>
       </form>
 
-      {/* Footer Switch */}
-      <p className="mt-6 text-center text-sm text-[#64748B]">
-        Belum punya akun?{' '}
-        <Link
-          href="/register"
-          className="font-semibold text-[#0055CC] transition-colors hover:text-[#003F99]"
-        >
-          Daftar sekarang
-        </Link>
-      </p>
+      {/* Account Provisioning Note */}
+      <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-[#0055CC]/12 bg-[#EBF3FF]/60 px-3.5 py-2.5 text-xs leading-relaxed text-[#0A1931]/80">
+        <Info
+          className="mt-0.5 size-4 shrink-0 text-[#0055CC]"
+          aria-hidden="true"
+        />
+        <p>Akun peserta dibuat oleh tim konsultan/admin Sanedu.</p>
+      </div>
     </div>
   );
 }

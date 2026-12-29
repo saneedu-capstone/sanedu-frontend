@@ -10,13 +10,6 @@ export async function signIn(credentials) {
   return data;
 }
 
-export async function registerStudent(details) {
-  const { data } = await studentHttp.post('/auth/register', details, {
-    authenticated: false,
-  });
-  return data;
-}
-
 export async function getStudentAccount(signal) {
   const { data } = await studentHttp.get('/auth/me', { authenticated: true, signal });
   return data;

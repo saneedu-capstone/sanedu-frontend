@@ -34,20 +34,20 @@ export default function CtaBannerSection() {
             </h2>
 
             <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-blue-100/90 sm:text-base">
-              Mulai tes sekarang secara gratis tanpa perlu kartu kredit. Kenali
-              potensimu sebelum menentukan pilihan SNBP, SNBT, atau Ujian
+              Masuk menggunakan akun peserta Sanedu untuk memulai asesmen.
+              Kenali potensimu sebelum menentukan pilihan SNBP, SNBT, atau Ujian
               Mandiri.
             </p>
 
             <div className="mt-8 flex justify-center">
               <Link
-                href="/register"
+                href="/login"
                 className={cn(
                   buttonVariants({ size: 'lg' }),
                   'group h-12 rounded-xl bg-white px-7 text-sm font-semibold text-[#0055CC] shadow-lg shadow-blue-950/20 transition-all duration-200 hover:scale-[1.02] hover:bg-[#EBF3FF] hover:text-[#003F99]'
                 )}
               >
-                <span>Daftar &amp; Mulai Tes Gratis</span>
+                <span>Masuk &amp; Mulai Asesmen</span>
                 <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
               </Link>
             </div>
@@ -55,7 +55,8 @@ export default function CtaBannerSection() {
             <p className="mt-5 inline-flex items-center justify-center gap-1.5 text-xs text-blue-100/80">
               <ShieldCheck className="size-3.5 shrink-0 text-blue-200" />
               <span>
-                Gratis 100% • Hasil langsung keluar • Tanpa syarat rumit
+                Akun peserta dikelola tim Sanedu • Hasil analisis terstruktur •
+                Didampingi konsultan
               </span>
             </p>
           </div>

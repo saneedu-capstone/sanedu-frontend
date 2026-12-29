@@ -70,24 +70,15 @@ export default function Navbar() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-1.5 md:flex lg:gap-2">
+        <div className="hidden items-center md:flex">
           <Link
             href="/login"
             className={cn(
-              buttonVariants({ variant: 'ghost' }),
-              'h-9 rounded-full text-sm font-semibold text-[#0A1931] transition-colors hover:bg-[#EBF3FF]/70 hover:text-[#0055CC] md:px-3.5 lg:px-4'
+              buttonVariants({ variant: 'default' }),
+              'h-9 rounded-full bg-[#0055CC] text-sm font-semibold text-white shadow-xs transition-all hover:bg-[#003F99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0055CC] md:px-5 lg:px-6'
             )}
           >
             Masuk
-          </Link>
-          <Link
-            href="/register"
-            className={cn(
-              buttonVariants({ variant: 'outline' }),
-              'h-9 rounded-full border-[#0055CC]/30 bg-white text-sm font-semibold text-[#0055CC] shadow-2xs transition-all hover:border-[#0055CC] hover:bg-[#EBF3FF] hover:text-[#003F99] md:px-4 lg:px-5'
-            )}
-          >
-            Mulai Tes
           </Link>
         </div>
 
@@ -131,26 +122,16 @@ export default function Navbar() {
             })}
           </nav>
 
-          <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-4">
+          <div className="mt-4 border-t border-slate-100 pt-4">
             <Link
               href="/login"
               onClick={() => setMobileMenuOpen(false)}
               className={cn(
-                buttonVariants({ variant: 'ghost' }),
-                'h-10 rounded-full text-sm font-semibold text-[#0A1931] hover:bg-[#EBF3FF]/70 hover:text-[#0055CC]'
+                buttonVariants({ variant: 'default' }),
+                'h-10 w-full rounded-full bg-[#0055CC] text-sm font-semibold text-white shadow-xs transition-all hover:bg-[#003F99]'
               )}
             >
               Masuk
-            </Link>
-            <Link
-              href="/register"
-              onClick={() => setMobileMenuOpen(false)}
-              className={cn(
-                buttonVariants({ variant: 'outline' }),
-                'h-10 rounded-full border-[#0055CC]/35 bg-white text-sm font-semibold text-[#0055CC] hover:border-[#0055CC] hover:bg-[#EBF3FF] hover:text-[#003F99]'
-              )}
-            >
-              Mulai Tes
             </Link>
           </div>
         </div>
